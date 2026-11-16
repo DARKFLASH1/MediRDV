@@ -12,7 +12,8 @@ Maquettes générées avec Google Stitch le 16 novembre 2026, à partir de [`pro
 | Fichier | Écran | Stories | Sprint |
 | --- | --- | --- | --- |
 | [`00-systeme-design.png`](00-systeme-design.png) | Planche du système de design (couleurs, typographie, composants, badges) | — | S1 |
-| [`01-connexion-desktop.png`](01-connexion-desktop.png), [`01-connexion-mobile.png`](01-connexion-mobile.png) | Connexion et inscription | P1 | S2 |
+| [`01-connexion-desktop.png`](01-connexion-desktop.png), [`01-connexion-mobile.png`](01-connexion-mobile.png) | Connexion | P1 | S2 |
+| [`01-inscription-desktop.png`](01-inscription-desktop.png) | Inscription patient | P1 | S2 |
 | [`02-recherche-medecin-desktop.png`](02-recherche-medecin-desktop.png), [`02-recherche-medecin-mobile.png`](02-recherche-medecin-mobile.png) | Trouver un médecin | P2 | S4 |
 | [`03-reservation-desktop.png`](03-reservation-desktop.png), [`03-reservation-mobile.png`](03-reservation-mobile.png) | Profil du médecin et réservation | P3, P4 | S3, S4 |
 | [`04-mes-rendez-vous-desktop.png`](04-mes-rendez-vous-desktop.png), [`04-mes-rendez-vous-mobile.png`](04-mes-rendez-vous-mobile.png) | Mes rendez-vous | P5, P6, P7 | S4 |
@@ -79,9 +80,11 @@ quelle. Lire la section 4 avant de s'en servir.
 
 ## 5. Manques connus
 
-- **Connexion sur ordinateur** (01) : rendu défectueux (bouton principal sans fond, bandeau d'erreur sans couleur).
-  Se référer à la version mobile pour le style.
-- **Inscription** (P1) : le formulaire n'a pas été rendu en image, seul l'onglet existe.
+- **Agenda du médecin** (05) : la régénération n'a pas retiré « Déclarer absent », le numéro de sécurité sociale
+  ni le dossier médical. L'image d'origine est conservée telle quelle : la mise en page (grille, blocs, panneau de
+  détail) fait foi, son contenu reste soumis aux sections 3 et 4.
+- **Connexion sur mobile** (01) : contient encore FranceConnect, la connexion biométrique et « Mot de passe
+  oublié » ; la version ordinateur, corrigée, fait foi.
 - **Dialogues** : confirmation d'annulation (04), confirmation « Absent » et « Réserver pour un patient » (06)
   n'existent que comme onglets de démonstration.
 - **Vue « Jour » de l'agenda** (05) : non rendue.
