@@ -1,0 +1,17 @@
+@use '@angular/material' as mat;
+
+// En Material 3, la barre d'outils prend la couleur de surface par défaut
+// (l'attribut color="primary" n'existe plus). On surcharge ses jetons pour
+// l'afficher en couleur primaire, avec un texte lisible dessus.
+mat-toolbar {
+  @include mat.toolbar-overrides(
+    (
+      container-background-color: var(--mat-sys-primary),
+      container-text-color: var(--mat-sys-on-primary),
+    )
+  );
+}
+
+.logo {
+  font: var(--mat-sys-title-large);
+}
