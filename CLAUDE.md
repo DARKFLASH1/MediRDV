@@ -9,9 +9,11 @@ démarche DevOps (CI, tests, Docker, documentation).
 ## État d'avancement
 
 <!-- Mettre à jour à chaque fin de sprint -->
-- Sprint en cours : **S0 (cadrage)**
-- Fait : dépôt Git initialisé, plan rédigé
-- Prochaine étape : user stories + critères d'acceptation, schéma entité-relation, backlog GitHub
+- Sprint en cours : **S1 (squelette fonctionnel)**
+- Fait (S0) : plan, user stories et règles métier (`docs/user-stories.md`), modèle de données
+  (`docs/modele-donnees.md`), ADR 0001 acceptée, maquettes (`docs/maquettes/`), backlog GitHub
+  (issues #2 à #25, milestones S1 à S6, Project « MediRDV » en Kanban)
+- Prochaine étape : issue #2, initialiser les projets Spring Boot et Angular
 
 ## Stack
 
