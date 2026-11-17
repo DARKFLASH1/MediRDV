@@ -1,6 +1,6 @@
 # ADR 0001 — Empêcher les chevauchements de rendez-vous par une contrainte d'exclusion PostgreSQL
 
-- **Statut** : Proposée
+- **Statut** : Acceptée (17 novembre 2026)
 - **Date** : 16 novembre 2026
 - **Règles concernées** : RG-01, RG-03, RG-06 (voir `docs/user-stories.md`)
 

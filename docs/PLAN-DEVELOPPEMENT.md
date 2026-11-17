@@ -130,7 +130,7 @@ Règle : **une pull request dont la CI est rouge ne se fusionne pas.**
 | **S1** | Squelette fonctionnel | Projets Spring + Angular créés, PostgreSQL dans Docker Compose, Flyway V1, endpoint `/api/health`, page Angular qui l'appelle, CI verte, README initial |
 | **S2** | Authentification et rôles | Inscription et connexion JWT, 4 rôles (ADMIN, MEDECIN, SECRETAIRE, PATIENT), routes protégées back et front, gestion globale des erreurs, tests de sécurité |
 | **S3** | Médecins et disponibilités | CRUD spécialités et médecins (admin), disponibilités hebdomadaires (médecin), calcul des créneaux libres |
-| **S4** | Réservation | Recherche de médecin, réservation, contrôle des conflits (contrainte unique en base ou verrouillage optimiste), annulation et report selon les règles, un test par règle |
+| **S4** | Réservation | Recherche de médecin, réservation, contrôle des conflits (contraintes d'exclusion PostgreSQL, voir ADR 0001), annulation et report selon les règles, un test par règle |
 | **S5** | Côté clinique | Agenda du médecin, tableau de bord de la secrétaire, changement de statut des rendez-vous, pagination et filtres |
 | **S6** | Finitions | Rappel e-mail planifié (`@Scheduled`), export PDF, Swagger, données de démo, captures et schéma dans le README, couverture ≥ 70 % |
 
@@ -155,7 +155,7 @@ Une issue ne passe dans « Terminé » que si :
 
 | Risque | Parade |
 |---|---|
-| Double réservation simultanée du même créneau | Contrainte unique en base + gestion de l'exception, avec un test d'intégration dédié |
+| Double réservation simultanée du même créneau | Contraintes d'exclusion PostgreSQL ([ADR 0001](adr/0001-anti-chevauchement-par-contrainte-exclusion.md)) + gestion de l'exception, avec un test d'intégration de concurrence |
 | Problèmes de fuseau horaire | Stocker en UTC, afficher en heure locale |
 | Le projet s'étire | Le « niveau supérieur » est optionnel ; les tests et le README ne le sont pas |
 | Dépendre de sa machine | Tout passe par Docker Compose dès S1 |
