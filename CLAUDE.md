@@ -9,17 +9,16 @@ démarche DevOps (CI, tests, Docker, documentation).
 ## État d'avancement
 
 <!-- Mettre à jour à chaque fin de sprint -->
-- Sprint en cours : **S1 (squelette fonctionnel)** — issues #2 à #6 réalisées
-  et vérifiées localement (tests backend 7/7, frontend 5/5, build vert) ;
-  en attente de commit / pull request
+- Sprint **S1 (squelette fonctionnel) terminé** : PR #28 à #31 fusionnées, tag `v0.1.0`,
+  milestone S1 clôturée, dépôt public, `main` protégée (pull request obligatoire,
+  checks `Backend` et `Frontend` verts avant fusion)
 - Fait (S0) : plan, user stories et règles métier (`docs/user-stories.md`), modèle de données
   (`docs/modele-donnees.md`), ADR 0001 acceptée, maquettes (`docs/maquettes/`), backlog GitHub
   (issues #2 à #25, milestones S1 à S6, Project « MediRDV » en Kanban)
 - Fait (S1) : projets Spring Boot + Angular (#2), PostgreSQL + Docker Compose + profils +
   migration Flyway V1 (#3), endpoint `/api/health` + page Angular (#4), CI GitHub Actions (#5),
   README + CHANGELOG (#6)
-- Prochaine étape : commits + pull requests des issues #3 à #6, tag `v0.1.0`, puis sprint S2
-  (authentification et rôles)
+- Prochaine étape : sprint **S2 — authentification et rôles** (issues #7 à #13)
 
 ## Stack
 
@@ -57,7 +56,8 @@ README à jour si l'usage change.
 
 ## Commandes
 
-<!-- À compléter au sprint S1, quand les projets existent -->
 - Lancer l'environnement : `docker compose up -d`
 - Tests backend : `cd backend && ./mvnw verify`
-- Tests frontend : `cd frontend && npm test`
+- Tests frontend : `cd frontend && npm test` (ajouter `-- --watch=false` pour un passage unique)
+- Backend en dev : `cd backend && ./mvnw spring-boot:run` (profil `dev`, port 8080)
+- Frontend en dev : `cd frontend && npm start` (port 4200, proxy `/api` → :8080)
