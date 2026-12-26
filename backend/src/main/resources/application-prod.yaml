@@ -1,0 +1,8 @@
+# Profil prod : tout vient de variables d'environnement, sans valeur par défaut.
+# Si l'une manque, l'application refuse de démarrer (« Could not resolve placeholder ») :
+# mieux vaut un échec immédiat qu'une connexion à la mauvaise base.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
