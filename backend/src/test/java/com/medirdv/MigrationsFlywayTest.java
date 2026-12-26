@@ -23,11 +23,12 @@ class MigrationsFlywayTest {
 	private Flyway flyway;
 
 	@Test
-	void laMigrationV1EstAppliquee() {
+	void laDerniereMigrationEstAppliquee() {
 		var versionCourante = flyway.info().current();
 
 		assertThat(versionCourante).isNotNull();
-		assertThat(versionCourante.getVersion().getVersion()).isEqualTo("1");
+		// Version la plus récente appliquée : V2 (utilisateur/patient, S2).
+		assertThat(versionCourante.getVersion().getVersion()).isEqualTo("2");
 	}
 
 	@Test

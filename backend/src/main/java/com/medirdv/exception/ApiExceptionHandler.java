@@ -1,0 +1,92 @@
+package com.medirdv.exception;
+
+import com.medirdv.dto.ErreurDto;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Gestionnaire global des erreurs : chaque réponse d'erreur de l'API a le même
+ * format {@link ErreurDto} (message en français + référence de règle quand il y
+ * en a une). C'est l'« erronurisation globale des erreurs » exigée par le plan
+ * du sprint S2.
+ */
+@RestControllerAdvice
+public class ApiExceptionHandler {
+
+	private static final Logger logger = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+	/** Règle métier violée (RG-10, RG-17…) → 400 avec la référence. */
+	@ExceptionHandler(ExceptionMetier.class)
+	public ResponseEntity<ErreurDto> regleMetierViolee(ExceptionMetier e) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+				.body(ErreurDto.avecRegle(e.getMessage(), e.getCodeRegle()));
+	}
+
+	/** Identifiants refusés → 401, jamais de détail sur le champ fautif (P1). */
+	@ExceptionHandler(EchecAuthentification.class)
+	public ResponseEntity<ErreurDto> echecAuthentification(EchecAuthentification e) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+				.body(ErreurDto.avecRegle(e.getMessage(), e.getCodeRegle()));
+	}
+
+	/** Mauvais identifiants détectés par Spring Security → même message vague. */
+	@ExceptionHandler(BadCredentialsException.class)
+	public ResponseEntity<ErreurDto> mauvaisIdentifiants(BadCredentialsException e) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+				.body(ErreurDto.simple("Email ou mot de passe incorrect"));
+	}
+
+	/** Endpoint atteint avec un rôle insuffisant (RG-12) → 403. */
+	@ExceptionHandler(AccessDeniedException.class)
+	public ResponseEntity<ErreurDto> accessRefuse(AccessDeniedException e) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN)
+				.body(ErreurDto.simple("Accès refusé : votre rôle ne permet pas cette action"));
+	}
+
+	/** Champs du formulaire invalides (ex. mot de passe trop court, RG-20) → 400. */
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<ErreurDto> formulaireInvalide(MethodArgumentNotValidException e) {
+		var champs = e.getBindingResult().getFieldErrors().stream()
+				.map(erreur -> new ErreurDto.ChampInvalid(erreur.getField(), erreur.getDefaultMessage()))
+				.collect(Collectors.toList());
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+				.body(new ErreurDto("Certaines informations sont invalides", null, champs));
+	}
+
+	/**
+	 * Violation de contrainte en base. Le cas attendu est l'index
+	 * {@code ux_utilisateur_email} : deux inscriptions simultanées pour le même
+	 * email, l'application ne l'avait pas vu (RG-10) — la base tranche, comme la
+	 * contrainte d'exclusion le fait pour les rendez-vous (ADR 0001).
+	 */
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	public ResponseEntity<ErreurDto> contrainteViolee(DataIntegrityViolationException e) {
+		String nomContrainte = e.getMostSpecificCause().getMessage() == null
+				? ""
+				: e.getMostSpecificCause().getMessage();
+		if (nomContrainte.contains("ux_utilisateur_email")) {
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ErreurDto.avecRegle("Cet email est déjà utilisé", "RG-10"));
+		}
+		logger.warn("Violation de contrainte non identifiée : {}", nomContrainte);
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(ErreurDto.simple("L'opération enfreint une contrainte de la base"));
+	}
+
+	/** Dernier recours : pas de détail technique fuité au client, tout est journalisé. */
+	@ExceptionHandler(Exception.class)
+	public ResponseEntity<ErreurDto> erreurInattendue(Exception e) {
+		logger.error("Erreur inattendue", e);
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+				.body(ErreurDto.simple("Une erreur interne est survenue"));
+	}
+}

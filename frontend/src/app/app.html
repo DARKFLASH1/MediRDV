@@ -1,5 +1,15 @@
 <mat-toolbar>
   <span class="logo">MediRDV</span>
+  <span class="spacer"></span>
+
+  @if (auth.utilisateur(); as utilisateur) {
+    <span class="identite">{{ utilisateur.prenom }} {{ utilisateur.nom }}</span>
+    <a mat-button routerLink="/admin">Admin</a>
+    <button mat-button (click)="auth.deconnexion()">Déconnexion</button>
+  } @else {
+    <a mat-button routerLink="/connexion">Connexion</a>
+    <a mat-button routerLink="/inscription">Créer un compte</a>
+  }
 </mat-toolbar>
 
 <main>

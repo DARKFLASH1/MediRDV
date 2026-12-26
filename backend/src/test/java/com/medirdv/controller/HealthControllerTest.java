@@ -6,20 +6,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.medirdv.dto.HealthDto;
+import com.medirdv.security.JwtAuthenticationFilter;
+import com.medirdv.security.JwtService;
+import com.medirdv.security.SecurityConfig;
 import com.medirdv.service.HealthService;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Test du contrôleur seul (slice Web MVC) : le service est remplacé par un
  * mock, on ne teste que la route, le format JSON et le code HTTP.
+ *
+ * La chaîne de sécurité est importée (comme dans AuthControllerTest) : avec
+ * Spring Security sur le classpath, le slice en activerait une par défaut qui
+ * exigerait un jeton même pour /api/health — or la santé doit rester publique.
  */
 @WebMvcTest(HealthController.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class})
+@ActiveProfiles("test")
 class HealthControllerTest {
 
 	@Autowired

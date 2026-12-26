@@ -1,0 +1,101 @@
+package com.medirdv.security;
+
+import com.medirdv.dto.ErreurDto;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Chaîne de sécurité (ADR 0002) : API stateless, JWT dans un en-tête, rôles
+ * vérifiés côté serveur (RG-12) et en-tête de protection XSS (ADR 0003).
+ */
+@Configuration
+@EnableWebSecurity
+@EnableConfigurationProperties(JwtProperties.class)
+public class SecurityConfig {
+
+	/**
+	 * Hash des mots de passe : BCrypt, coût par défaut. Le mot de passe en
+	 * clair ne franchit jamais cette frontière (RG-20, exigence transverse).
+	 */
+	@Bean
+	public PasswordEncoder encodeurMotsDePasse() {
+		return new BCryptPasswordEncoder();
+	}
+
+	/**
+	 * Politique CSP : seuls les scripts de l'origine sont exécutables — un
+	 * {@code <script>} injecté par une faille XSS est refusé par le navigateur.
+	 * Les styles inline restent tolérés ({@code 'unsafe-inline'}) car Angular
+	 * Material injecte son thème dans la page.
+	 */
+	private static final String POLITIQUE_CSP = "default-src 'self'; "
+			+ "script-src 'self'; "
+			+ "style-src 'self' 'unsafe-inline'; "
+			+ "img-src 'self' data:; "
+			+ "object-src 'none'; "
+			+ "base-uri 'self'; "
+			+ "frame-ancestors 'none'";
+
+	@Bean
+	SecurityFilterChain chaineFiltrage(HttpSecurity http, JwtAuthenticationFilter filtreJwt,
+			ObjectMapper objectMapper) throws Exception {
+
+		http
+				// Pas de cookie de session : l'identité vient uniquement du JWT,
+				// donc pas de protection CSRF à maintenir (aucun état à voler
+				// via un formulaire tiers).
+				.csrf(AbstractHttpConfigurer::disable)
+				.sessionManagement(gestion -> gestion
+						.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.authorizeHttpRequests(autorisations -> {
+						autorisations
+								// Public : inscription/connexion, santé, Swagger.
+								.requestMatchers("/api/auth/**", "/api/health", "/actuator/health",
+										"/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error")
+								.permitAll()
+								// Réservé à l'administrateur (RG-12, issue A2).
+								.requestMatchers("/api/admin/**").hasRole("ADMIN")
+								// Tout le reste exige un jeton valide : défaut sûr,
+								// un nouvel endpoint oublié n'est pas public par hasard.
+								.anyRequest().authenticated();
+					})
+				.headers(entetes -> entetes
+						.contentSecurityPolicy(csp -> csp.policyDirectives(POLITIQUE_CSP)))
+				.exceptionHandling(gestions -> gestions
+						.authenticationEntryPoint((requete, reponse, e) ->
+								repondreJson(reponse, HttpStatus.UNAUTHORIZED,
+										"Authentification requise : envoyez un jeton dans l'en-tête Authorization",
+										objectMapper))
+						.accessDeniedHandler((requete, reponse, e) ->
+								repondreJson(reponse, HttpStatus.FORBIDDEN,
+										"Accès refusé : votre rôle ne permet pas cette action",
+									 objectMapper)))
+				.addFilterBefore(filtreJwt, UsernamePasswordAuthenticationFilter.class);
+
+		return http.build();
+	}
+
+	private static void repondreJson(HttpServletResponse reponse, HttpStatus statut,
+			String message, ObjectMapper objectMapper) throws IOException {
+		reponse.setStatus(statut.value());
+		reponse.setContentType(MediaType.APPLICATION_JSON_VALUE);
+		reponse.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		objectMapper.writeValue(reponse.getWriter(), ErreurDto.simple(message));
+	}
+}

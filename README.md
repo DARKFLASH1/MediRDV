@@ -12,11 +12,12 @@ avec une CI verte.
 
 ## Statut
 
-Sprint **S1 — squelette fonctionnel** en cours : les projets Spring Boot et
-Angular existent, PostgreSQL tourne dans Docker, la migration Flyway V1 est
-appliquée au démarrage, et l'endpoint `GET /api/health` prouve que le front,
-l'API et la base communiquent. Les fonctionnalités métier (S2 à S6) ne sont pas
-encore implémentées.
+Sprint **S2 — authentification et rôles** en cours : l'inscription et la
+connexion sont implémentées côté API (JWT stateless, ADR 0002), avec les
+garde-fous RG-10 (email unique), RG-17 (compte désactivé), RG-20 (mot de passe
+de 8 caractères minimum) et RG-12 (rôles vérifiés côté serveur). Le squelette
+fonctionnel (S1) reste en place : PostgreSQL dans Docker, migration Flyway,
+`GET /api/health`.
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 

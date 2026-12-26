@@ -10,3 +10,10 @@ spring:
 logging:
   level:
     org.flywaydb: info
+
+# Clé JWT de test : assez longue pour HS256, mais sans valeur secrète —
+# elle ne sert qu'à faire tourner les tests, jamais en environnement réel.
+medirdv:
+  jwt:
+    secret: clé-de-test-suffisamment-longue-pour-hs256-000000
+    duree-validite: 30m
