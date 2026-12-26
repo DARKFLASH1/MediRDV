@@ -1,0 +1,11 @@
+-- MediRDV — migration initiale (issue #3, sprint S1).
+--
+-- Le schéma de la base est géré uniquement par Flyway : l'application ne
+-- crée jamais de table elle-même (ddl-auto est fixé à « validate », Hibernate
+-- se contente de vérifier la cohérence des entités avec les tables).
+--
+-- V1 ne crée pas encore de table : les tables métier (utilisateur, medecin,
+-- rendez_vous…) arrivent avec les sprints S2 à S5, chacune sa migration.
+-- Cette migration sert à prouver la chaîne : Flyway tourne au démarrage,
+-- le journal des migrations est initialisé, et les tests le vérifient.
+COMMENT ON SCHEMA public IS 'MediRDV : schéma géré uniquement par Flyway';

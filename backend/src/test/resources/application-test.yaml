@@ -1,0 +1,12 @@
+# Profil test : activé par @ActiveProfiles("test").
+# La connexion à la base n'est pas ici : Testcontainers la fournit
+# via @ServiceConnection (voir TestcontainersConfiguration).
+spring:
+  jpa:
+    properties:
+      hibernate:
+        # Affiche le SQL généré dans les logs de test, utile pour diagnostiquer
+        format_sql: true
+logging:
+  level:
+    org.flywaydb: info

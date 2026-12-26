@@ -1,0 +1,13 @@
+# Profil dev : base PostgreSQL de docker-compose.yml.
+# Les identifiants sont lus dans le fichier .env à la racine du dépôt,
+# le même que celui utilisé par Docker Compose.
+spring:
+  config:
+    # Le chemin dépend du dossier de lancement : racine du dépôt ou backend/.
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}

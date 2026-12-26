@@ -1,3 +1,22 @@
+# Configuration commune à tous les profils.
+# Les valeurs propres à un environnement sont dans application-<profil>.yaml.
 spring:
   application:
-    name: backend
+    name: medirdv-backend
+  profiles:
+    # Profil utilisé quand aucun n'est indiqué (./mvnw spring-boot:run).
+    # La production doit toujours fixer SPRING_PROFILES_ACTIVE=prod.
+    default: dev
+  jpa:
+    hibernate:
+      # Le schéma vient uniquement de Flyway ; Hibernate vérifie seulement
+      # que les entités correspondent aux tables, et refuse de démarrer sinon.
+      ddl-auto: validate
+    # Pas de session JPA ouverte pendant le rendu HTTP : les accès base
+    # restent dans les services, et les DTO sont construits avant la réponse.
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          # Les Instant sont écrits et lus en UTC (RG-13)
+          time_zone: UTC

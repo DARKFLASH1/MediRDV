@@ -1,0 +1,27 @@
+# Environnement de développement MediRDV.
+# Usage : cp .env.example .env, puis docker compose up -d
+services:
+  postgres:
+    # Même version que les tests Testcontainers (TestcontainersConfiguration.java)
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Fuseau de la session par défaut : les dates sont stockées en UTC (RG-13)
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Volume nommé : les données survivent à un docker compose down
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # $$ échappe le $ pour Compose : la variable est lue dans le conteneur
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
