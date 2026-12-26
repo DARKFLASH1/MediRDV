@@ -20,3 +20,13 @@ spring:
         jdbc:
           # Les Instant sont écrits et lus en UTC (RG-13)
           time_zone: UTC
+
+# Authentification JWT (ADR 0002).
+medirdv:
+  jwt:
+    # Clé HMAC-SHA256, ≥ 32 caractères : lue dans l'environnement, jamais
+    # codée en dur. Absente ou trop courte = refus de démarrer (JwtService).
+    # Génération : openssl rand -base64 48
+    secret: ${JWT_SECRET:}
+    # Durée de vie d'un jeton (compensation de l'absence de révocation).
+    duree-validite: ${JWT_DUREE_VALIDITE:30m}
