@@ -119,7 +119,7 @@ class DisponibiliteIntegrationTest {
 	/** Spécialité créée par l'API (A3) — nécessaire à la création d'un médecin. */
 	private long creerSpecialite(String jeton) {
 		var reponse = rest.postForEntity("/api/admin/specialites",
-				entete("{\"nom\": \"%s\"}".formatted(cleUnique("Cardiologie")),
+				entete("{\"nom\": \"%s\"}".formatted(cleUnique("CardiologieDisp")),
 						enteteAutorisee(jeton)),
 				String.class);
 		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);

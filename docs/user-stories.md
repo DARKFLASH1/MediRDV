@@ -305,7 +305,7 @@ En tant qu'administrateur, je veux désactiver un compte afin de retirer l'accè
 1. **Rendez-vous non clôturés** : que deviennent les rendez-vous encore RESERVE ou CONFIRME en fin de journée ? Piste : passage automatique à ABSENT par une tâche planifiée (`@Scheduled`, sprint S6).
 2. **Rappels** par email ou SMS avant le rendez-vous : prévus au sprint S6 (email uniquement).
 3. **Création d'un compte patient par la secrétaire**, pour un patient qui n'a pas de compte (SE5).
-4. **Délai maximal de réservation à l'avance** (par exemple 3 mois) : nécessaire pour borner le calcul des créneaux (RG-05). Hypothèse de travail : 8 semaines.
+4. **Délai maximal de réservation à l'avance** : nécessaire pour borner le calcul des créneaux (RG-05). **Décidé : 8 semaines** (`medirdv.reservation.horizon-jours: 56`, ADR 0005).
 5. **Réservation pour un proche** : non prévue.
 6. **Absences du médecin** (congés, jours fériés, urgence) et prévenance des patients concernés : non prévues en V1.
 7. **Mot de passe oublié** : aucune story ne permet à un utilisateur de réinitialiser son mot de passe. Piste :

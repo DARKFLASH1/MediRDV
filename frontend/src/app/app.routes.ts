@@ -5,6 +5,8 @@ import { ConnexionPage } from './connexion/connexion.page';
 import { DisponibilitesPage } from './disponibilites/disponibilites.page';
 import { HealthPage } from './health/health.page';
 import { InscriptionPage } from './inscription/inscription.page';
+import { MedecinProfilPage } from './medecins/medecin-profil.page';
+import { MedecinsPage } from './medecins/medecins.page';
 import { MotDePassePage } from './mot-de-passe/mot-de-passe.page';
 
 export const routes: Routes = [
@@ -29,6 +31,22 @@ export const routes: Routes = [
     component: DisponibilitesPage,
     canActivate: [gardeConnexion],
     data: { roles: ['MEDECIN'] },
+  },
+
+  // Trouver un médecin et voir ses créneaux libres (P3) : réservé au patient
+  // côté navigateur ; le serveur exige de toute façon une authentification
+  // (RG-12) et ne renvoie aucune donnée de compte.
+  {
+    path: 'medecins',
+    component: MedecinsPage,
+    canActivate: [gardeConnexion],
+    data: { roles: ['PATIENT'] },
+  },
+  {
+    path: 'medecins/:id',
+    component: MedecinProfilPage,
+    canActivate: [gardeConnexion],
+    data: { roles: ['PATIENT'] },
   },
 
   // Changement de mot de passe (RG-19) : atteignable avec un compte verrouillé

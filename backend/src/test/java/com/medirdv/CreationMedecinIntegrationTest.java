@@ -112,7 +112,7 @@ class CreationMedecinIntegrationTest {
 
 		// --- A3 : la spécialité doit exister avant de pouvoir créer le médecin.
 		var creationSpecialite = rest.postForEntity("/api/admin/specialites",
-				entete("{\"nom\": \"%s\"}".formatted(cleUnique("Cardiologie")),
+				entete("{\"nom\": \"%s\"}".formatted(cleUnique("CardiologieMedecin")),
 						enteteAutorisee(jetonAdmin)),
 				String.class);
 		assertThat(creationSpecialite.getStatusCode()).isEqualTo(HttpStatus.CREATED);

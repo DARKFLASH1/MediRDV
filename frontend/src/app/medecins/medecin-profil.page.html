@@ -1,0 +1,49 @@
+<a mat-button routerLink="/medecins">← Retour au catalogue</a>
+
+@if (erreur(); as message) {
+  <mat-card class="profil">
+    <mat-card-content>
+      <p class="erreur" role="alert">{{ message }}</p>
+    </mat-card-content>
+  </mat-card>
+} @else if (profil(); as p) {
+  <mat-card class="profil">
+    <mat-card-header>
+      <mat-card-title>Dr {{ p.prenom }} {{ p.nom }}</mat-card-title>
+      <mat-card-subtitle
+        >{{ p.specialite }} · Consultation {{ p.dureeConsultationMinutes }} min</mat-card-subtitle
+      >
+    </mat-card-header>
+    <mat-card-content>
+      <p class="fuseau" role="note">
+        Fuseau de la clinique : <strong>{{ p.fuseau }}</strong> — heures affichées en local (RG-13)
+      </p>
+
+      @if (p.jours.length === 0) {
+        <p class="vide" role="status">
+          Aucun créneau disponible pour le moment. Revenez plus tard : les créneaux se libèrent au
+          fil des annulations.
+        </p>
+      } @else {
+        <p class="rappel" role="note">
+          {{
+            p.jours.length === 1
+              ? '1 jour propose des créneaux'
+              : p.jours.length + ' jours proposent des créneaux'
+          }}
+          — dans la limite de 8 semaines (RG-05).
+        </p>
+        @for (jour of p.jours; track jour.date) {
+          <section class="jour">
+            <h3>{{ libelleJour(jour.date) }}</h3>
+            <div class="grille">
+              @for (creneau of jour.creneaux; track creneau.debut) {
+                <span class="creneau">{{ heure(creneau.debut, p.fuseau) }}</span>
+              }
+            </div>
+          </section>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+}

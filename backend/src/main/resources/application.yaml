@@ -30,6 +30,16 @@ medirdv:
     secret: ${JWT_SECRET:}
     # Durée de vie d'un jeton (compensation de l'absence de révocation).
     duree-validite: ${JWT_DUREE_VALIDITE:30m}
+  clinique:
+    # Fuseau IANA de la clinique (RG-13) : les disponibilités sont des heures
+    # locales (« lundi 9h »), les instants sont stockés en UTC et convertis
+    # dans ce fuseau pour l'affichage et le calcul des créneaux (P3).
+    fuseau: ${MEDIRDV_FUSEAU:Europe/Paris}
+  reservation:
+    # Délai maximal de réservation à l'avance (RG-05, point à valider 4 de
+    # docs/user-stories.md) : borne le calcul des créneaux libres, sinon la
+    # récurrence hebdomadaire produirait des créneaux à l'infini (ADR 0005).
+    horizon-jours: ${MEDIRDV_HORIZON_JOURS:56}
   verrou:
     # Routes accessibles SANS jeton (SecurityConfig) et donc aussi HORS du
     # verrou de première connexion RG-19 (ADR 0004). Même liste, deux usages :

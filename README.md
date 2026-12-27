@@ -28,9 +28,13 @@ défaut à 30 min) est en place, avec le verrou de première connexion RG-19 —
 un compte créé par un administrateur doit changer son mot de passe (page
 `/mot-de-passe`), le serveur répondant 423 partout ailleurs tant que ce
 n'est pas fait (ADR 0004). Les médecins définissent aussi leurs plages
-hebdomadaires (page `/disponibilités`) : RG-08 refuse les plages invalides
+hebdomadaires (page `/disponibilites`) : RG-08 refuse les plages invalides
 ou qui se chevauchent, RG-09 garantit que modifier ou supprimer une plage
-n'annule jamais un rendez-vous déjà pris.
+n'annule jamais un rendez-vous déjà pris. Les patients choisissent ensuite
+un médecin et consultent ses créneaux libres (pages `/medecins` et
+`/medecins/:id`) : RG-05 les calcule à partir des disponibilités, sur
+8 semaines maximum, et RG-13 les affiche en heure locale (ADR 0005) — la
+réservation viendra en S4.
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 
