@@ -15,9 +15,10 @@ avec une CI verte.
 Sprint **S2 — authentification et rôles** en cours : l'inscription et la
 connexion sont implémentées côté API (JWT stateless, ADR 0002), avec les
 garde-fous RG-10 (email unique), RG-17 (compte désactivé), RG-20 (mot de passe
-de 8 caractères minimum) et RG-12 (rôles vérifiés côté serveur). Le squelette
-fonctionnel (S1) reste en place : PostgreSQL dans Docker, migration Flyway,
-`GET /api/health`.
+de 8 caractères minimum) et RG-12 (rôles vérifiés côté serveur). Les
+administrateurs peuvent créer des comptes secrétaires avec un mot de passe
+temporaire affiché une fois (RG-19). Le squelette fonctionnel (S1) reste en
+place : PostgreSQL dans Docker, migration Flyway, `GET /api/health`.
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 
@@ -40,7 +41,9 @@ Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEME
 ## Démarrage
 
 ```bash
-# 1. Créer le fichier d'environnement local (jamais committé)
+# 1. Créer le fichier d'environnement local (jamais committé) et y adapter
+#    au minimum JWT_SECRET (openssl rand -base64 48) ainsi que
+#    ADMIN_EMAIL / ADMIN_PASSWORD (premier compte administrateur en dev)
 cp .env.example .env
 
 # 2. Démarrer PostgreSQL (port 5432, adaptez POSTGRES_PORT si besoin)
@@ -54,7 +57,9 @@ cd frontend && npm install && npm start
 ```
 
 Ouvrir <http://localhost:4200> : la page affiche l'état de l'application et de
-la base via `GET /api/health`.
+la base via `GET /api/health`. Au premier démarrage (profil dev), le compte
+administrateur `ADMIN_EMAIL` est créé automatiquement : connectez-vous avec
+pour créer les comptes secrétaires et, plus tard, médecins.
 
 ## Tests
 
