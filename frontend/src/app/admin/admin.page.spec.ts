@@ -21,9 +21,15 @@ describe('AdminPage', () => {
     localStorage.clear();
   });
 
+  /** Le composant enfant charge le catalogue à l'initialisation. */
+  function flushSpecialites() {
+    httpTesting.expectOne('/api/admin/specialites').flush([]);
+  }
+
   function page(): AdminPage {
     const fixture = TestBed.createComponent(AdminPage);
     fixture.detectChanges();
+    flushSpecialites();
     return fixture.componentInstance;
   }
 
@@ -31,9 +37,12 @@ describe('AdminPage', () => {
     const fixture = TestBed.createComponent(AdminPage);
     await fixture.whenStable();
     fixture.detectChanges();
+    flushSpecialites();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelectorAll('input').length).toBe(3);
+    // Les 3 champs du formulaire de création de compte (le 4e champ de la
+    // page est celui du composant enfant « spécialités »).
+    expect(element.querySelectorAll('.espace form input').length).toBe(3);
     expect(element.textContent).toContain('Créer le compte secrétaire');
     expect(element.textContent).toContain('ADMIN');
   });

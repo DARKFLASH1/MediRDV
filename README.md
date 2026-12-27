@@ -17,9 +17,11 @@ connexion sont implémentées côté API (JWT stateless, ADR 0002), avec les
 garde-fous RG-10 (email unique), RG-17 (compte désactivé), RG-20 (mot de passe
 de 8 caractères minimum) et RG-12 (rôles vérifiés côté serveur). Les
 administrateurs peuvent créer des comptes secrétaires avec un mot de passe
-temporaire affiché une fois (RG-19). Le squelette fonctionnel (S1) reste en
-place : PostgreSQL dans Docker, migration Flyway, `GET /api/health`.
-Prochain sprint : **S3 — médecins et disponibilités**.
+temporaire affiché une fois (RG-19), et gérer le catalogue des spécialités
+de la clinique (RG-11 : nom unique, suppression refusée si un médecin est
+rattaché). Le squelette fonctionnel (S1) reste en place : PostgreSQL dans
+Docker, migration Flyway, `GET /api/health`.
+Prochain sprint : **S3 — médecins et disponibilités** (en cours).
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 

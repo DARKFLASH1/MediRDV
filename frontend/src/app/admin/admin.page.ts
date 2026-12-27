@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../auth/auth.service';
 import { AdminService, CompteCree } from './admin.service';
+import { SpecialitesAdminComponent } from './specialites-admin';
 
 /**
  * Espace administrateur (A2, sprint S2) : route protégée par `gardeConnexion`
@@ -22,6 +23,7 @@ import { AdminService, CompteCree } from './admin.service';
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    SpecialitesAdminComponent,
   ],
   styleUrl: './admin.page.scss',
   templateUrl: './admin.page.html',
