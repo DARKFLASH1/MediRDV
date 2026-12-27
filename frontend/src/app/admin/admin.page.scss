@@ -1,4 +1,53 @@
 .espace {
   max-width: 40rem;
   margin: 2rem auto;
+
+  .formulaire {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1rem;
+
+    .ligne {
+      display: flex;
+      gap: 0.75rem;
+
+      mat-form-field {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    mat-form-field {
+      width: 100%;
+    }
+
+    button[type='submit'] {
+      align-self: flex-start;
+    }
+  }
+
+  .erreur {
+    color: #b00020;
+    margin: 0.25rem 0;
+  }
+
+  .apercu {
+    margin-top: 1.5rem;
+    padding: 1rem;
+    border: 2px solid #b00020;
+    border-radius: 4px;
+    background: #fff5f5;
+
+    .apercu-titre {
+      font-weight: 600;
+    }
+
+    .mot-de-passe {
+      font-family: monospace;
+      font-size: 1.25rem;
+      letter-spacing: 0.1em;
+      user-select: all;
+    }
+  }
 }
