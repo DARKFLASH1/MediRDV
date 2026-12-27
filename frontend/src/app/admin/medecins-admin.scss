@@ -1,0 +1,67 @@
+.medecins {
+  max-width: 40rem;
+  margin: 2rem auto;
+
+  .formulaire {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 1rem;
+
+    .ligne {
+      display: flex;
+      gap: 0.75rem;
+
+      mat-form-field {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    button {
+      align-self: flex-start;
+    }
+  }
+
+  .erreur {
+    color: #b00020;
+    margin: 0.25rem 0;
+  }
+
+  .apercu {
+    background: #e8f0fe;
+    border-radius: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+
+    .apercu-titre {
+      font-weight: 500;
+      margin: 0 0 0.5rem;
+    }
+
+    .mot-de-passe {
+      font-family: monospace;
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin: 0.25rem 0;
+    }
+  }
+
+  .vide {
+    color: #5f6368;
+    font-style: italic;
+  }
+
+  mat-list-item {
+    .nom {
+      flex: 1;
+      font-weight: 500;
+    }
+
+    .detail {
+      color: #5f6368;
+      font-size: 0.85rem;
+      margin-left: 1rem;
+    }
+  }
+}

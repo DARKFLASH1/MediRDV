@@ -21,7 +21,13 @@ temporaire affiché une fois (RG-19), et gérer le catalogue des spécialités
 de la clinique (RG-11 : nom unique, suppression refusée si un médecin est
 rattaché). Le squelette fonctionnel (S1) reste en place : PostgreSQL dans
 Docker, migration Flyway, `GET /api/health`.
-Prochain sprint : **S3 — médecins et disponibilités** (en cours).
+
+Prochain sprint : **S3 — médecins et disponibilités** (en cours) : la création
+des comptes médecins (spécialité du catalogue, durée de consultation par
+défaut à 30 min) est en place, avec le verrou de première connexion RG-19 —
+un compte créé par un administrateur doit changer son mot de passe (page
+`/mot-de-passe`), le serveur répondant 423 partout ailleurs tant que ce
+n'est pas fait (ADR 0004).
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 

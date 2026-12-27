@@ -101,6 +101,18 @@ public class Utilisateur {
 		return motDePasseTemporaire;
 	}
 
+	/**
+	 * Remplace le hash du mot de passe et lève le verrou de première
+	 * connexion (RG-19) : les deux changent ensemble, on ne peut pas avoir un
+	 * nouveau mot de passe toujours marqué « temporaire ».
+	 *
+	 * @param nouveauHash Hash BCrypt du nouveau mot de passe (jamais le clair).
+	 */
+	public void changerMotDePasse(String nouveauHash) {
+		this.motDePasseHash = nouveauHash;
+		this.motDePasseTemporaire = false;
+	}
+
 	public Instant getCreeLe() {
 		return creeLe;
 	}

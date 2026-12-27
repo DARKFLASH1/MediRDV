@@ -1,0 +1,108 @@
+<mat-card class="medecins">
+  <mat-card-header>
+    <mat-card-title>Comptes médecins</mat-card-title>
+    <mat-card-subtitle
+      >L'administrateur ouvre l'accès à l'agenda : spécialité du catalogue et durée de consultation
+      (30 min par défaut)</mat-card-subtitle
+    >
+  </mat-card-header>
+  <mat-card-content>
+    <form [formGroup]="formulaire" (ngSubmit)="creer()" class="formulaire">
+      <div class="ligne">
+        <mat-form-field appearance="outline">
+          <mat-label>Nom</mat-label>
+          <input matInput formControlName="nom" autocomplete="family-name" />
+          @if (formulaire.controls.nom.touched && formulaire.controls.nom.invalid) {
+            <mat-error>Le nom est obligatoire</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Prénom</mat-label>
+          <input matInput formControlName="prenom" autocomplete="given-name" />
+          @if (formulaire.controls.prenom.touched && formulaire.controls.prenom.invalid) {
+            <mat-error>Le prénom est obligatoire</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" formControlName="email" autocomplete="email" />
+        @if (formulaire.controls.email.touched && formulaire.controls.email.invalid) {
+          <mat-error>Entrez une adresse email valide</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="ligne">
+        <mat-form-field appearance="outline">
+          <mat-label>Spécialité</mat-label>
+          <mat-select formControlName="specialiteId">
+            @for (specialite of specialites(); track specialite.id) {
+              <mat-option [value]="specialite.id">{{ specialite.nom }}</mat-option>
+            }
+          </mat-select>
+          @if (
+            formulaire.controls.specialiteId.touched && formulaire.controls.specialiteId.invalid
+          ) {
+            <mat-error>Choisissez une spécialité du catalogue</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Durée (minutes)</mat-label>
+          <input
+            matInput
+            type="number"
+            formControlName="dureeConsultationMinutes"
+            placeholder="30"
+          />
+          @if (
+            formulaire.controls.dureeConsultationMinutes.touched &&
+            formulaire.controls.dureeConsultationMinutes.invalid
+          ) {
+            <mat-error>Entre 5 et 480 minutes</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      @if (erreur(); as message) {
+        <p class="erreur" role="alert">{{ message }}</p>
+      }
+
+      <button mat-flat-button color="primary" type="submit" [disabled]="enCours()">
+        {{ enCours() ? 'Création en cours…' : 'Créer le compte médecin' }}
+      </button>
+    </form>
+
+    @if (compteCree(); as compte) {
+      <div class="apercu" role="alert">
+        <p class="apercu-titre">
+          Compte {{ compte.role }} créé : {{ compte.prenom }} {{ compte.nom }} ({{ compte.email }})
+        </p>
+        <p>
+          Mot de passe temporaire à transmettre au médecin —
+          <strong>affiché une seule fois, notez-le maintenant</strong> (RG-19) :
+        </p>
+        <p class="mot-de-passe">{{ compte.motDePasseTemporaire }}</p>
+        <button mat-button type="button" (click)="fermerApercu()">J'ai noté le mot de passe</button>
+      </div>
+    }
+
+    @if (liste().length === 0) {
+      <p class="vide">Aucun médecin pour le moment.</p>
+    } @else {
+      <mat-list>
+        @for (medecin of liste(); track medecin.id) {
+          <mat-list-item>
+            <span class="nom">{{ medecin.nom }} {{ medecin.prenom }}</span>
+            <span class="detail"
+              >{{ medecin.specialite }} · {{ medecin.dureeConsultationMinutes }} min</span
+            >
+            <span class="detail">{{ medecin.email }}</span>
+          </mat-list-item>
+        }
+      </mat-list>
+    }
+  </mat-card-content>
+</mat-card>

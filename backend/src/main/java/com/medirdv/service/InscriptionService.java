@@ -66,6 +66,8 @@ public class InscriptionService {
 	private TokenResponse nouvelleConnexion(Utilisateur utilisateur) {
 		String jeton = jwtService.generer(utilisateur);
 		return TokenResponse.bearer(jeton, jwtService.getDureeValiditeSecondes(),
-				utilisateur.getRole().name(), utilisateur.getNom(), utilisateur.getPrenom());
+				utilisateur.getRole().name(), utilisateur.getNom(), utilisateur.getPrenom(),
+				// Un patient change son mot de passe lui-même : jamais verrouillé.
+				utilisateur.isMotDePasseTemporaire());
 	}
 }

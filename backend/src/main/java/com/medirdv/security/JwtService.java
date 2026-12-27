@@ -47,6 +47,9 @@ public class JwtService {
 				.claim("role", utilisateur.getRole().name())
 				.claim("nom", utilisateur.getNom())
 				.claim("prenom", utilisateur.getPrenom())
+				// Verrou de première connexion (RG-19) : la claim permet au
+				// verrou de trancher sans relire la base à chaque requête.
+				.claim("motDePasseTemporaire", utilisateur.isMotDePasseTemporaire())
 				.issuedAt(Date.from(maintenant))
 				.expiration(Date.from(maintenant.plusSeconds(dureeValiditeSecondes)))
 				.signWith(cle)
