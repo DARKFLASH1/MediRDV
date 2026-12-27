@@ -79,6 +79,10 @@ public class SecurityConfig {
 								.permitAll()
 								// Réservé à l'administrateur (RG-12, issue A2).
 								.requestMatchers("/api/admin/**").hasRole("ADMIN")
+								// Réservé au médecin connecté (RG-12, issue M1) :
+								// le service ne manipule que SES plages, l'identifiant
+								// venant du jeton.
+								.requestMatchers("/api/medecin/**").hasRole("MEDECIN")
 								// Tout le reste exige un jeton valide : défaut sûr,
 								// un nouvel endpoint oublié n'est pas public par hasard.
 								.anyRequest().authenticated();
