@@ -4,7 +4,12 @@
 
   @if (auth.utilisateur(); as utilisateur) {
     <span class="identite">{{ utilisateur.prenom }} {{ utilisateur.nom }}</span>
-    <a mat-button routerLink="/admin">Admin</a>
+    @if (auth.aLeRole('ADMIN')) {
+      <a mat-button routerLink="/admin">Admin</a>
+    }
+    @if (auth.aLeRole('MEDECIN')) {
+      <a mat-button routerLink="/disponibilites">Mes disponibilités</a>
+    }
     <button mat-button (click)="auth.deconnexion()">Déconnexion</button>
   } @else {
     <a mat-button routerLink="/connexion">Connexion</a>

@@ -1,0 +1,96 @@
+<mat-card class="plages">
+  <mat-card-header>
+    <mat-card-title>Mes disponibilités</mat-card-title>
+    <mat-card-subtitle
+      >Plages hebdomadaires récurrentes : les créneaux proposés aux patients en découlent
+      (RG-05)</mat-card-subtitle
+    >
+  </mat-card-header>
+  <mat-card-content>
+    <form [formGroup]="formulaire" (ngSubmit)="creer()" class="formulaire">
+      <mat-form-field appearance="outline">
+        <mat-label>Jour de la semaine</mat-label>
+        <mat-select formControlName="jourSemaine">
+          @for (jour of jours; track jour.valeur) {
+            <mat-option [value]="jour.valeur">{{ jour.nom }}</mat-option>
+          }
+        </mat-select>
+        @if (formulaire.controls.jourSemaine.touched && formulaire.controls.jourSemaine.invalid) {
+          <mat-error>Choisissez un jour</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="ligne">
+        <mat-form-field appearance="outline">
+          <mat-label>Heure de début</mat-label>
+          <input matInput type="time" formControlName="heureDebut" />
+          @if (formulaire.controls.heureDebut.touched && formulaire.controls.heureDebut.invalid) {
+            <mat-error>Heure obligatoire (format HH:mm)</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Heure de fin</mat-label>
+          <input matInput type="time" formControlName="heureFin" />
+          @if (formulaire.controls.heureFin.touched && formulaire.controls.heureFin.invalid) {
+            <mat-error>Heure obligatoire (format HH:mm)</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      @if (erreur(); as message) {
+        <p class="erreur" role="alert">{{ message }}</p>
+      }
+      @if (information(); as message) {
+        <p class="information" role="status">{{ message }}</p>
+      }
+
+      <div class="actions">
+        <button mat-flat-button color="primary" type="submit" [disabled]="enCours()">
+          {{ enEdition() === null ? 'Ajouter la plage' : 'Enregistrer les modifications' }}
+        </button>
+        @if (enEdition() !== null) {
+          <button mat-button type="button" (click)="annulerEdition()">Annuler</button>
+        }
+      </div>
+    </form>
+
+    <p class="rappel" role="note">
+      Modifier ou supprimer une plage n'annule <strong>jamais</strong> vos rendez-vous déjà pris :
+      seules les réservations futures changent (RG-09).
+    </p>
+
+    @if (liste().length === 0) {
+      <p class="vide">Aucune plage pour le moment : ajoutez votre premier créneau récurrent.</p>
+    } @else {
+      <mat-list>
+        @for (plage of liste(); track plage.id) {
+          <mat-list-item>
+            <span class="jour">{{ nomJour(plage.jourSemaine) }}</span>
+            <span class="heures">{{ plage.heureDebut }} – {{ plage.heureFin }}</span>
+            <span class="boutons">
+              <button mat-button type="button" (click)="commencerEdition(plage)">Modifier</button>
+              <button mat-button type="button" (click)="demanderSuppression(plage)">
+                Supprimer
+              </button>
+            </span>
+          </mat-list-item>
+          @if (aConfirmer() === plage.id) {
+            <div class="confirmation" role="alert">
+              <p>
+                Supprimer cette plage ? Vos rendez-vous déjà pris sont conservés (RG-09) — seules
+                les réservations futures perdent ces créneaux.
+              </p>
+              <span class="boutons">
+                <button mat-flat-button color="warn" type="button" (click)="supprimer(plage)">
+                  Confirmer la suppression
+                </button>
+                <button mat-button type="button" (click)="annulerSuppression()">Annuler</button>
+              </span>
+            </div>
+          }
+        }
+      </mat-list>
+    }
+  </mat-card-content>
+</mat-card>

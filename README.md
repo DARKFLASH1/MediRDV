@@ -27,7 +27,10 @@ des comptes médecins (spécialité du catalogue, durée de consultation par
 défaut à 30 min) est en place, avec le verrou de première connexion RG-19 —
 un compte créé par un administrateur doit changer son mot de passe (page
 `/mot-de-passe`), le serveur répondant 423 partout ailleurs tant que ce
-n'est pas fait (ADR 0004).
+n'est pas fait (ADR 0004). Les médecins définissent aussi leurs plages
+hebdomadaires (page `/disponibilités`) : RG-08 refuse les plages invalides
+ou qui se chevauchent, RG-09 garantit que modifier ou supprimer une plage
+n'annule jamais un rendez-vous déjà pris.
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 

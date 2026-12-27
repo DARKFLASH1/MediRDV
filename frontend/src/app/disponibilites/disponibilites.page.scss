@@ -1,0 +1,85 @@
+.plages {
+  max-width: 40rem;
+  margin: 2rem auto;
+
+  .formulaire {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 1rem;
+
+    .ligne {
+      display: flex;
+      gap: 0.75rem;
+
+      mat-form-field {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+  }
+
+  .erreur {
+    color: #b00020;
+    margin: 0.25rem 0;
+  }
+
+  .information {
+    color: #137333;
+    margin: 0.25rem 0;
+  }
+
+  .rappel {
+    background: #f1f3f4;
+    border-radius: 0.5rem;
+    color: #3c4043;
+    font-size: 0.9rem;
+    margin: 1rem 0 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .vide {
+    color: #5f6368;
+    font-style: italic;
+  }
+
+  mat-list-item {
+    .jour {
+      font-weight: 500;
+      min-width: 6.5rem;
+    }
+
+    .heures {
+      color: #3c4043;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .boutons {
+      margin-left: auto;
+    }
+  }
+
+  .confirmation {
+    background: #fce8e6;
+    border-radius: 0.5rem;
+    margin: 0.25rem 0 0.5rem;
+    padding: 0.5rem 0.75rem;
+
+    p {
+      color: #8c1d18;
+      margin: 0 0 0.5rem;
+    }
+
+    .boutons {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+  }
+}
