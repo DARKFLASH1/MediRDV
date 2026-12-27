@@ -21,7 +21,7 @@ spring:
           # Les Instant sont écrits et lus en UTC (RG-13)
           time_zone: UTC
 
-# Authentification JWT (ADR 0002).
+# Authentification JWT (ADR 0002) et verrou de première connexion (RG-19).
 medirdv:
   jwt:
     # Clé HMAC-SHA256, ≥ 32 caractères : lue dans l'environnement, jamais
@@ -30,3 +30,15 @@ medirdv:
     secret: ${JWT_SECRET:}
     # Durée de vie d'un jeton (compensation de l'absence de révocation).
     duree-validite: ${JWT_DUREE_VALIDITE:30m}
+  verrou:
+    # Routes accessibles SANS jeton (SecurityConfig) et donc aussi HORS du
+    # verrou de première connexion RG-19 (ADR 0004). Même liste, deux usages :
+    # une route enlevée d'ici devient protégée ET soumise au verrou.
+    hors-verrou:
+      - /api/auth/**
+      - /api/health
+      - /actuator/health
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /swagger-ui.html
+      - /error

@@ -69,7 +69,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		var principal = new UtilisateurConnecte(
 				Long.valueOf(claims.getSubject()),
 				claims.get("email", String.class),
-				role);
+				role,
+				// Verrou RG-19 : claim absente sur un jeton ancien = pas de
+				// verrou à l'époque, on ne bloque donc pas.
+				Boolean.TRUE.equals(claims.get("motDePasseTemporaire", Boolean.class)));
 		var autorites = List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
 		var authentification = new UsernamePasswordAuthenticationToken(principal, null, autorites);
 		authentification.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

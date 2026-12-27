@@ -11,6 +11,18 @@ export interface ReponseJeton {
   role: string;
   nom: string;
   prenom: string;
+  /**
+   * RG-19 : {@code true} quand un administrateur vient de créer le compte —
+   * le client affiche alors l'écran de changement de mot de passe, le serveur
+   * refusant de toute façon tout le reste en 423.
+   */
+  motDePasseTemporaire: boolean;
+}
+
+/** Formulaire du changement de mot de passe (RG-19, RG-20). */
+export interface DemandeChangementMotDePasse {
+  motDePasseActuel: string;
+  nouveauMotDePasse: string;
 }
 
 /** Identité décodée depuis le JWT, pour l'affichage et la navigation. */
@@ -64,6 +76,17 @@ export class AuthService {
   connexion(demande: DemandeConnexion): Observable<ReponseJeton> {
     return this.http
       .post<ReponseJeton>('/api/auth/connexion', demande)
+      .pipe(tap((reponse) => this.stocker(reponse)));
+  }
+
+  /**
+   * Change le mot de passe du compte connecté (RG-19) et range le **nouveau**
+   * jeton renvoyé par le serveur : un jeton reste immuable, l'ancien porterait
+   * encore la claim « temporaire » et le compte resterait verrouillé.
+   */
+  changerMotDePasse(demande: DemandeChangementMotDePasse): Observable<ReponseJeton> {
+    return this.http
+      .put<ReponseJeton>('/api/auth/mot-de-passe', demande)
       .pipe(tap((reponse) => this.stocker(reponse)));
   }
 

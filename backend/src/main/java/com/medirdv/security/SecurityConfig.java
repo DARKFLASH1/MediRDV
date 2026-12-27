@@ -1,5 +1,6 @@
 package com.medirdv.security;
 
+import com.medirdv.config.LockProperties;
 import com.medirdv.dto.ErreurDto;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -18,15 +19,18 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import tools.jackson.databind.ObjectMapper;
 
 /**
  * Chaîne de sécurité (ADR 0002) : API stateless, JWT dans un en-tête, rôles
  * vérifiés côté serveur (RG-12) et en-tête de protection XSS (ADR 0003).
+ * La liste des routes publiques vient de {@link LockProperties} : c'est la
+ * même que celle du verrou de première connexion (RG-19, ADR 0004).
  */
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, LockProperties.class})
 public class SecurityConfig {
 
 	/**
@@ -54,6 +58,7 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain chaineFiltrage(HttpSecurity http, JwtAuthenticationFilter filtreJwt,
+			VerrouPremiereConnexionFilter verrou, LockProperties proprietesVerrou,
 			ObjectMapper objectMapper) throws Exception {
 
 		http
@@ -65,9 +70,12 @@ public class SecurityConfig {
 						.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(autorisations -> {
 						autorisations
-								// Public : inscription/connexion, santé, Swagger.
-								.requestMatchers("/api/auth/**", "/api/health", "/actuator/health",
-										"/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error")
+								// Public : la liste hors verrou (RG-19) —
+								// inscription/connexion, santé, Swagger. C'est
+								// la même source que le verrou, exprimée une
+								// seule fois (LockProperties).
+								.requestMatchers(proprietesVerrou.horsVerrou()
+										.toArray(String[]::new))
 								.permitAll()
 								// Réservé à l'administrateur (RG-12, issue A2).
 								.requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -86,9 +94,23 @@ public class SecurityConfig {
 								repondreJson(reponse, HttpStatus.FORBIDDEN,
 										"Accès refusé : votre rôle ne permet pas cette action",
 									 objectMapper)))
-				.addFilterBefore(filtreJwt, UsernamePasswordAuthenticationFilter.class);
+				.addFilterBefore(filtreJwt, UsernamePasswordAuthenticationFilter.class)
+				// Verrou RG-19 : après le filtre JWT, le principal est posé.
+				.addFilterAfter(verrou, JwtAuthenticationFilter.class);
 
 		return http.build();
+	}
+
+	/**
+	 * Verrou de première connexion (RG-19, ADR 0004) : 423 sur toute action
+	 * tant que le mot de passe temporaire n'a pas été changé. Bean ici plutôt
+	 * que {@code @Component} : il dépend de la même configuration que la chaîne
+	 * et suit donc exactement ses règles.
+	 */
+	@Bean
+	VerrouPremiereConnexionFilter verrouPremiereConnexion(LockProperties proprietesVerrou,
+			ObjectMapper objectMapper) {
+		return new VerrouPremiereConnexionFilter(proprietesVerrou, objectMapper);
 	}
 
 	private static void repondreJson(HttpServletResponse reponse, HttpStatus statut,

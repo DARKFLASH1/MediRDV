@@ -2,8 +2,10 @@ package com.medirdv.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +19,7 @@ import com.medirdv.exception.ExceptionMetier;
 import com.medirdv.security.JwtAuthenticationFilter;
 import com.medirdv.security.JwtService;
 import com.medirdv.security.SecurityConfig;
+import com.medirdv.service.ChangementMotDePasseService;
 import com.medirdv.service.ConnexionService;
 import com.medirdv.service.HealthService;
 import com.medirdv.service.InscriptionService;
@@ -52,6 +55,9 @@ class AuthControllerTest {
 	@MockitoBean
 	private HealthService healthService;
 
+	@MockitoBean
+	private ChangementMotDePasseService changementMotDePasse;
+
 	private static final String INSCRIPTION_VALIDE = """
 			{
 			  "nom": "Dupont",
@@ -64,7 +70,8 @@ class AuthControllerTest {
 	@Test
 	void inscriptionValideRenvoie201EtLeJeton() throws Exception {
 		given(inscriptionService.inscrire(any(InscriptionRequest.class)))
-				.willReturn(TokenResponse.bearer("jeton-signé", 1800L, "PATIENT", "Dupont", "Marie"));
+				.willReturn(TokenResponse.bearer("jeton-signé", 1800L, "PATIENT", "Dupont",
+						"Marie", false));
 
 		mockMvc.perform(post("/api/auth/inscription")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -150,6 +157,20 @@ class AuthControllerTest {
 		mockMvc.perform(get("/api/admin/secretaires"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.message").exists());
+	}
+
+	@Test
+	void changementDeMotDePasseSansJetonRenvoie401() throws Exception {
+		// La route est dans la liste « hors verrou » (un compte verrouillé doit
+		// pouvoir l'appeler) : sans jeton, c'est le contrôleur qui refuse.
+		mockMvc.perform(put("/api/auth/mot-de-passe")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"motDePasseActuel":"Ancien1234","nouveauMotDePasse":"Nouveau1234"}"""))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").exists());
+
+		verifyNoInteractions(changementMotDePasse);
 	}
 
 	@Test

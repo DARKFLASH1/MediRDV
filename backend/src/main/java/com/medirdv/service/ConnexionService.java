@@ -54,6 +54,7 @@ public class ConnexionService {
 
 		String jeton = jwtService.generer(utilisateur);
 		return TokenResponse.bearer(jeton, jwtService.getDureeValiditeSecondes(),
-				utilisateur.getRole().name(), utilisateur.getNom(), utilisateur.getPrenom());
+				utilisateur.getRole().name(), utilisateur.getNom(), utilisateur.getPrenom(),
+				utilisateur.isMotDePasseTemporaire());
 	}
 }

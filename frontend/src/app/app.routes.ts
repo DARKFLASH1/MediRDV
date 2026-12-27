@@ -4,6 +4,7 @@ import { gardeConnexion } from './auth/auth.guard';
 import { ConnexionPage } from './connexion/connexion.page';
 import { HealthPage } from './health/health.page';
 import { InscriptionPage } from './inscription/inscription.page';
+import { MotDePassePage } from './mot-de-passe/mot-de-passe.page';
 
 export const routes: Routes = [
   // Pages publiques.
@@ -18,6 +19,14 @@ export const routes: Routes = [
     component: AdminPage,
     canActivate: [gardeConnexion],
     data: { roles: ['ADMIN'] },
+  },
+
+  // Changement de mot de passe (RG-19) : atteignable avec un compte verrouillé
+  // — le serveur n'accepte que cette route pour lui (423 partout ailleurs).
+  {
+    path: 'mot-de-passe',
+    component: MotDePassePage,
+    canActivate: [gardeConnexion],
   },
 
   // Inconnu → accueil (pas de page 404 pour l'instant).

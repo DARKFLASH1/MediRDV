@@ -38,7 +38,8 @@ class CompteAdminServiceTest {
 
 	@BeforeEach
 	void initialiser() {
-		service = new CompteAdminService(utilisateurs, encodeurMotsDePasse);
+		service = new CompteAdminService(utilisateurs, encodeurMotsDePasse,
+				new GenerateurMotDePasseTemporaire());
 	}
 
 	private static final CreerSecretaireRequest DEMANDE =

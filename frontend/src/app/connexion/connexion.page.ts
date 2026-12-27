@@ -48,9 +48,11 @@ export class ConnexionPage {
     this.erreur.set(null);
 
     this.auth.connexion(this.formulaire.getRawValue()).subscribe({
-      next: () => {
+      next: (reponse) => {
         this.enCours.set(false);
-        this.router.navigate(['/']);
+        // RG-19 : un compte créé par un administrateur doit changer son mot
+        // de passe avant toute autre action — on y va directement.
+        this.router.navigate([reponse.motDePasseTemporaire ? '/mot-de-passe' : '/']);
       },
       error: (reponse) => {
         this.enCours.set(false);

@@ -21,15 +21,21 @@ describe('AdminPage', () => {
     localStorage.clear();
   });
 
-  /** Le composant enfant charge le catalogue à l'initialisation. */
-  function flushSpecialites() {
-    httpTesting.expectOne('/api/admin/specialites').flush([]);
+  /**
+   * Les composants enfants chargent leurs données à l'initialisation : le
+   * catalogue deux fois (« spécialités » et « médecins » le consultent chacun)
+   * et la liste des médecins une fois. `match` recueille les deux appels
+   * simultanés là où `expectOne` exigerait une requête unique.
+   */
+  function flushEnfants() {
+    httpTesting.match('/api/admin/specialites').forEach((requete) => requete.flush([]));
+    httpTesting.expectOne('/api/admin/medecins').flush([]);
   }
 
   function page(): AdminPage {
     const fixture = TestBed.createComponent(AdminPage);
     fixture.detectChanges();
-    flushSpecialites();
+    flushEnfants();
     return fixture.componentInstance;
   }
 
@@ -37,11 +43,12 @@ describe('AdminPage', () => {
     const fixture = TestBed.createComponent(AdminPage);
     await fixture.whenStable();
     fixture.detectChanges();
-    flushSpecialites();
+    flushEnfants();
     const element = fixture.nativeElement as HTMLElement;
 
-    // Les 3 champs du formulaire de création de compte (le 4e champ de la
-    // page est celui du composant enfant « spécialités »).
+    // Les 3 champs du formulaire de création de compte (les autres formulaires
+    // de la page appartiennent aux composants enfants « spécialités » et
+    // « médecins », hors de .espace).
     expect(element.querySelectorAll('.espace form input').length).toBe(3);
     expect(element.textContent).toContain('Créer le compte secrétaire');
     expect(element.textContent).toContain('ADMIN');
