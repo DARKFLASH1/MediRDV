@@ -1,0 +1,52 @@
+.profil {
+  max-width: 44rem;
+  margin: 2rem auto;
+
+  .fuseau {
+    background: #f1f3f4;
+    border-radius: 0.5rem;
+    color: #3c4043;
+    font-size: 0.9rem;
+    margin: 0.75rem 0;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .erreur {
+    color: #b00020;
+  }
+
+  .vide {
+    color: #5f6368;
+    font-style: italic;
+    padding: 1rem 0;
+  }
+
+  .rappel {
+    color: #5f6368;
+    font-size: 0.9rem;
+  }
+
+  .jour {
+    margin-top: 1rem;
+
+    h3 {
+      font-size: 1rem;
+      margin: 0 0 0.5rem;
+    }
+
+    .grille {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+  }
+
+  .creneau {
+    background: #e8f0fe;
+    border: 1px solid #d2e3fc;
+    border-radius: 0.5rem;
+    color: #1a73e8;
+    font-variant-numeric: tabular-nums;
+    padding: 0.4rem 0.75rem;
+  }
+}

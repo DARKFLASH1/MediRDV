@@ -118,7 +118,7 @@ class SpecialiteIntegrationTest {
 	@Test
 	void unAdminCreeRenommeEtSupprimeUneSpecialite() {
 		String jeton = jetonAdmin();
-		String nom = cleUnique("Cardiologie");
+		String nom = cleUnique("CardiologieSpec");
 
 		long id = creerSpecialite(jeton, nom);
 
