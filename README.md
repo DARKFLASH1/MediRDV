@@ -12,13 +12,14 @@ avec une CI verte.
 
 ## Statut
 
-Sprint **S2 — authentification et rôles** en cours : l'inscription et la
+Sprint **S2 — authentification et rôles terminé** : l'inscription et la
 connexion sont implémentées côté API (JWT stateless, ADR 0002), avec les
 garde-fous RG-10 (email unique), RG-17 (compte désactivé), RG-20 (mot de passe
 de 8 caractères minimum) et RG-12 (rôles vérifiés côté serveur). Les
 administrateurs peuvent créer des comptes secrétaires avec un mot de passe
 temporaire affiché une fois (RG-19). Le squelette fonctionnel (S1) reste en
 place : PostgreSQL dans Docker, migration Flyway, `GET /api/health`.
+Prochain sprint : **S3 — médecins et disponibilités**.
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 

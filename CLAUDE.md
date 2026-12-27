@@ -12,13 +12,18 @@ démarche DevOps (CI, tests, Docker, documentation).
 - Sprint **S1 (squelette fonctionnel) terminé** : PR #28 à #31 fusionnées, tag `v0.1.0`,
   milestone S1 clôturée, dépôt public, `main` protégée (pull request obligatoire,
   checks `Backend` et `Frontend` verts avant fusion)
+- Sprint **S2 (authentification et rôles) terminé** : PR #33 et #34 fusionnées, tag `v0.2.0`,
+  milestone S2 clôturée
 - Fait (S0) : plan, user stories et règles métier (`docs/user-stories.md`), modèle de données
   (`docs/modele-donnees.md`), ADR 0001 acceptée, maquettes (`docs/maquettes/`), backlog GitHub
   (issues #2 à #25, milestones S1 à S6, Project « MediRDV » en Kanban)
 - Fait (S1) : projets Spring Boot + Angular (#2), PostgreSQL + Docker Compose + profils +
   migration Flyway V1 (#3), endpoint `/api/health` + page Angular (#4), CI GitHub Actions (#5),
   README + CHANGELOG (#6)
-- Prochaine étape : sprint **S2 — authentification et rôles** (issues #7 à #13)
+- Fait (S2) : inscription et connexion JWT stateless + routes protégées (#7), création de comptes
+  secrétaires par l'ADMIN avec mot de passe temporaire (#8), ADR 0002 et ADR 0003, migration V2,
+  initialiseur du compte ADMIN en profil dev
+- Prochaine étape : sprint **S3 — médecins et disponibilités** (issues #9 à #13)
 
 ## Stack
 
