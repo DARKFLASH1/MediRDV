@@ -38,6 +38,13 @@ public class ApiExceptionHandler {
 				.body(ErreurDto.avecRegle(e.getMessage(), e.getCodeRegle()));
 	}
 
+	/** Identifiant inconnu dans l'URL → 404. */
+	@ExceptionHandler(RessourceIntrouvable.class)
+	public ResponseEntity<ErreurDto> ressourceIntrouvable(RessourceIntrouvable e) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(ErreurDto.simple(e.getMessage()));
+	}
+
 	/** Mauvais identifiants détectés par Spring Security → même message vague. */
 	@ExceptionHandler(BadCredentialsException.class)
 	public ResponseEntity<ErreurDto> mauvaisIdentifiants(BadCredentialsException e) {
@@ -76,6 +83,20 @@ public class ApiExceptionHandler {
 		if (nomContrainte.contains("ux_utilisateur_email")) {
 			return ResponseEntity.status(HttpStatus.CONFLICT)
 					.body(ErreurDto.avecRegle("Cet email est déjà utilisé", "RG-10"));
+		}
+		if (nomContrainte.contains("ux_specialite_nom")) {
+			// Deux créations de spécialité simultanées pour le même nom
+			// (RG-11) : la base tranche, comme pour l'email.
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ErreurDto.avecRegle("Une spécialité existe déjà avec ce nom", "RG-11"));
+		}
+		if (nomContrainte.contains("medecin_specialite_id_fkey")) {
+			// Course entre le décompte et la suppression (RG-11) : un médecin
+			// a été rattaché entre-temps, le RESTRICT de la base tranche.
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ErreurDto.avecRegle(
+							"Cette spécialité est rattachée à un médecin : suppression impossible",
+							"RG-11"));
 		}
 		logger.warn("Violation de contrainte non identifiée : {}", nomContrainte);
 		return ResponseEntity.status(HttpStatus.CONFLICT)

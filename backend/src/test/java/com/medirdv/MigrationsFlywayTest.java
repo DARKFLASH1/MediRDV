@@ -11,7 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 /**
  * Vérifie que la chaîne Flyway fonctionne sur un vrai PostgreSQL
- * (Testcontainers) : la migration V1 est appliquée au démarrage et aucune
+ * (Testcontainers) : la migration V3 est appliquée au démarrage et aucune
  * migration n'est laissée en attente.
  */
 @Import(TestcontainersConfiguration.class)
@@ -27,8 +27,8 @@ class MigrationsFlywayTest {
 		var versionCourante = flyway.info().current();
 
 		assertThat(versionCourante).isNotNull();
-		// Version la plus récente appliquée : V2 (utilisateur/patient, S2).
-		assertThat(versionCourante.getVersion().getVersion()).isEqualTo("2");
+		// Version la plus récente appliquée : V3 (specialite/medecin, S3).
+		assertThat(versionCourante.getVersion().getVersion()).isEqualTo("3");
 	}
 
 	@Test

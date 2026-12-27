@@ -1,0 +1,71 @@
+<mat-card class="catalogue">
+  <mat-card-header>
+    <mat-card-title>Spécialités de la clinique</mat-card-title>
+    <mat-card-subtitle
+      >Catalogue choisi par l'administrateur (RG-11 : nom unique, suppression refusée si un médecin
+      est rattaché)</mat-card-subtitle
+    >
+  </mat-card-header>
+  <mat-card-content>
+    <form [formGroup]="formulaire" (ngSubmit)="creer()" class="ajout">
+      <mat-form-field appearance="outline">
+        <mat-label>Nouvelle spécialité</mat-label>
+        <input matInput formControlName="nom" placeholder="ex. Cardiologie" />
+        @if (formulaire.controls.nom.touched && formulaire.controls.nom.invalid) {
+          <mat-error>Le nom est obligatoire (100 caractères max)</mat-error>
+        }
+      </mat-form-field>
+      <button mat-flat-button color="primary" type="submit" [disabled]="enCours()">Ajouter</button>
+    </form>
+
+    @if (erreur(); as message) {
+      <p class="erreur" role="alert">{{ message }}</p>
+    }
+
+    @if (liste().length === 0) {
+      <p class="vide">Aucune spécialité pour le moment : ajoutez la première ci-dessus.</p>
+    } @else {
+      <mat-list>
+        @for (specialite of liste(); track specialite.id) {
+          <mat-list-item>
+            @if (enEdition() === specialite.id) {
+              <form
+                [formGroup]="formulaireRenommage"
+                (ngSubmit)="renommer(specialite)"
+                class="renommage"
+              >
+                <mat-form-field appearance="outline">
+                  <mat-label>Nouveau nom</mat-label>
+                  <input matInput formControlName="nom" />
+                </mat-form-field>
+                <button mat-flat-button color="primary" type="submit" [disabled]="enCours()">
+                  Enregistrer
+                </button>
+                <button mat-button type="button" (click)="annulerRenommage()">Annuler</button>
+              </form>
+            } @else {
+              <span class="nom">{{ specialite.nom }}</span>
+              <button
+                mat-button
+                type="button"
+                (click)="commencerRenommage(specialite)"
+                [disabled]="enCours()"
+              >
+                Renommer
+              </button>
+              <button
+                mat-button
+                color="warn"
+                type="button"
+                (click)="supprimer(specialite)"
+                [disabled]="enCours()"
+              >
+                Supprimer
+              </button>
+            }
+          </mat-list-item>
+        }
+      </mat-list>
+    }
+  </mat-card-content>
+</mat-card>

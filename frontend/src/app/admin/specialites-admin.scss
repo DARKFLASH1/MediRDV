@@ -1,0 +1,50 @@
+.catalogue {
+  max-width: 40rem;
+  margin: 2rem auto;
+
+  .ajout {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    margin-top: 1rem;
+
+    mat-form-field {
+      flex: 1;
+      min-width: 0;
+    }
+
+    button {
+      margin-top: 0.5em;
+    }
+  }
+
+  .erreur {
+    color: #b00020;
+    margin: 0.25rem 0;
+  }
+
+  .vide {
+    color: #5f6368;
+    font-style: italic;
+  }
+
+  .nom {
+    flex: 1;
+  }
+
+  .renommage {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    width: 100%;
+
+    mat-form-field {
+      flex: 1;
+      min-width: 0;
+    }
+
+    button {
+      margin-top: 0.5em;
+    }
+  }
+}
