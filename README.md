@@ -12,29 +12,21 @@ avec une CI verte.
 
 ## Statut
 
-Sprint **S2 — authentification et rôles terminé** : l'inscription et la
-connexion sont implémentées côté API (JWT stateless, ADR 0002), avec les
-garde-fous RG-10 (email unique), RG-17 (compte désactivé), RG-20 (mot de passe
-de 8 caractères minimum) et RG-12 (rôles vérifiés côté serveur). Les
-administrateurs peuvent créer des comptes secrétaires avec un mot de passe
-temporaire affiché une fois (RG-19), et gérer le catalogue des spécialités
-de la clinique (RG-11 : nom unique, suppression refusée si un médecin est
-rattaché). Le squelette fonctionnel (S1) reste en place : PostgreSQL dans
-Docker, migration Flyway, `GET /api/health`.
+Sprint **S3 — médecins et disponibilités terminé** : l'administrateur gère
+le catalogue des spécialités (RG-11 : nom unique, suppression refusée si un
+médecin est rattaché), crée les comptes médecins (spécialité, durée de
+consultation, 30 min par défaut) avec le verrou de première connexion RG-19
+(page `/mot-de-passe`, 423 partout ailleurs tant que le mot de passe n'est
+pas changé — ADR 0004), et désactive ou réactive les comptes (RG-17). Les
+médecins définissent leurs plages hebdomadaires (page `/disponibilites`) :
+RG-08 refuse les plages invalides ou qui se chevauchent, RG-09 garantit que
+modifier ou supprimer une plage n'annule jamais un rendez-vous déjà pris.
+Les patients consultent les créneaux libres d'un médecin (pages `/medecins`
+et `/medecins/:id`) : RG-05 les calcule à partir des disponibilités sur
+8 semaines maximum, RG-13 les affiche en heure locale (ADR 0005). Le
+squelette S1 et l'authentification S2 restent en place.
 
-Prochain sprint : **S3 — médecins et disponibilités** (en cours) : la création
-des comptes médecins (spécialité du catalogue, durée de consultation par
-défaut à 30 min) est en place, avec le verrou de première connexion RG-19 —
-un compte créé par un administrateur doit changer son mot de passe (page
-`/mot-de-passe`), le serveur répondant 423 partout ailleurs tant que ce
-n'est pas fait (ADR 0004). Les médecins définissent aussi leurs plages
-hebdomadaires (page `/disponibilites`) : RG-08 refuse les plages invalides
-ou qui se chevauchent, RG-09 garantit que modifier ou supprimer une plage
-n'annule jamais un rendez-vous déjà pris. Les patients choisissent ensuite
-un médecin et consultent ses créneaux libres (pages `/medecins` et
-`/medecins/:id`) : RG-05 les calcule à partir des disponibilités, sur
-8 semaines maximum, et RG-13 les affiche en heure locale (ADR 0005) — la
-réservation viendra en S4.
+Prochain sprint : **S4 — réservation**.
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 

@@ -3,6 +3,33 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 versioning au format [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.0] - 2026-12-30
+
+### Ajouté
+
+- **S3 — Médecins et disponibilités** :
+  - catalogue des spécialités géré par l'administrateur — RG-11 : nom
+    unique, renommage, suppression refusée si un médecin est rattaché
+    (issue #12) ;
+  - création des comptes médecins avec spécialité du catalogue et durée de
+    consultation (30 min par défaut), mot de passe temporaire et verrou de
+    première connexion RG-19 (page `/mot-de-passe`, 423 sur les autres
+    routes) — ADR 0004 (issue #11) ;
+  - disponibilités hebdomadaires du médecin (page `/disponibilites`) :
+    RG-08 refuse les plages invalides ou qui se chevauchent, RG-09 garantit
+    que modifier ou supprimer une plage n'annule jamais un rendez-vous
+    (issue #10) ;
+  - calcul des créneaux libres d'un médecin sur 8 semaines, en heure locale
+    de la clinique (RG-05, RG-13), via le port `RendezVousActifs` — ADR
+    0005 (issue #9) ;
+  - liste des comptes et désactivation/réactivation par l'administrateur
+    (RG-17) : refus de son propre compte et d'un médecin ayant des
+    rendez-vous actifs à venir, compte désactivé refusé à la connexion et
+    toujours consultable (issue #13) ;
+  - migrations Flyway V3 (`specialite`, `medecin`) et V4 (`disponibilite`),
+    pages Angular `/disponibilites`, `/medecins`, `/medecins/:id` et espace
+    `/admin` complété, endpoints documentés dans Swagger.
+
 ## [0.2.0] - 2026-12-27
 
 ### Ajouté
