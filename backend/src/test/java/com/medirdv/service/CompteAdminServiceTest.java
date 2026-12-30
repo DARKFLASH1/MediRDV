@@ -60,7 +60,7 @@ class CompteAdminServiceTest {
 		// rendez-vous consultée est déterministe.
 		service = new CompteAdminService(utilisateurs, encodeurMotsDePasse,
 				new GenerateurMotDePasseTemporaire(), rendezVousActifs,
-				new ReservationProperties(56),
+				new ReservationProperties(56, 2),
 				Clock.fixed(Instant.parse("2027-01-04T07:00:00Z"), ZoneId.of("Europe/Paris")));
 	}
 

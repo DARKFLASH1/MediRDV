@@ -69,7 +69,7 @@ class ProfilMedecinServiceTest {
 	void initialiser() {
 		// Horizon de 8 semaines, décision de l'ADR 0005.
 		service = new ProfilMedecinService(medecins, disponibilites, rendezVousActifs,
-				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56), HIVER);
+				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56, 2), HIVER);
 	}
 
 	private static Medecin medecin(long id, int dureeConsultation) {
@@ -130,7 +130,7 @@ class ProfilMedecinServiceTest {
 		var aNeufEtQuinze = Clock.fixed(Instant.parse("2027-01-04T08:15:00Z"),
 				ZoneId.of("Europe/Paris"));
 		service = new ProfilMedecinService(medecins, disponibilites, rendezVousActifs,
-				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56),
+				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56, 2),
 				aNeufEtQuinze);
 		given(medecins.findById(1L)).willReturn(Optional.of(medecin(1L, 30)));
 		given(disponibilites.findByMedecinIdOrderByJourSemaineAscHeureDebutAsc(1L))
@@ -240,7 +240,7 @@ class ProfilMedecinServiceTest {
 		// Lundi 5 juillet 2027, 07:00 en Europe/Paris (été, UTC+2).
 		var enEte = Clock.fixed(Instant.parse("2027-07-05T05:00:00Z"), ZoneId.of("Europe/Paris"));
 		service = new ProfilMedecinService(medecins, disponibilites, rendezVousActifs,
-				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56), enEte);
+				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56, 2), enEte);
 		given(medecins.findById(1L)).willReturn(Optional.of(medecin(1L, 30)));
 		given(disponibilites.findByMedecinIdOrderByJourSemaineAscHeureDebutAsc(1L))
 				.willReturn(List.of(dispo(medecin(1L, 30), 1, "09:00", "10:00")));

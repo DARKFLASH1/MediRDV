@@ -56,4 +56,15 @@ describe('RendezVousService', () => {
     expect(resultat).toEqual(RDV);
     expect(resultat?.statut).toBe('RESERVE');
   });
+
+  it('annule un rendez-vous par un DELETE sur son identifiant (P5)', () => {
+    let resultat: RendezVous | undefined;
+    service.annuler(99).subscribe((rdv) => (resultat = rdv));
+
+    const requete = httpTesting.expectOne('/api/rendez-vous/99');
+    expect(requete.request.method).toBe('DELETE');
+    requete.flush({ ...RDV, statut: 'ANNULE' });
+
+    expect(resultat?.statut).toBe('ANNULE');
+  });
 });

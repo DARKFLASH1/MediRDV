@@ -30,10 +30,11 @@ export interface RendezVous {
 }
 
 /**
- * Réservation des rendez-vous du patient (P4, sprint S4). L'identité du
- * patient vient du jeton JWT (intercepteur), jamais du corps de la requête
- * (RG-12). Le serveur valide le créneau (RG-15), le motif (RG-14) et les
- * chevauchements (RG-01, RG-03).
+ * Réservation et annulation des rendez-vous du patient (P4, P5, sprint S4).
+ * L'identité du patient vient du jeton JWT (intercepteur), jamais du corps de
+ * la requête (RG-12). Le serveur valide le créneau (RG-15), le motif (RG-14),
+ * les chevauchements (RG-01, RG-03), le délai d'annulation (RG-02) et les
+ * transitions de statut (RG-04).
  */
 @Injectable({ providedIn: 'root' })
 export class RendezVousService {
@@ -42,5 +43,13 @@ export class RendezVousService {
   /** Réserve un créneau et renvoie le rendez-vous créé au statut RESERVE. */
   reserver(demande: CreerRendezVous): Observable<RendezVous> {
     return this.http.post<RendezVous>('/api/rendez-vous', demande);
+  }
+
+  /**
+   * Annule un rendez-vous du patient connecté (P5) : statut ANNULE, créneau
+   * libéré. Refusé par le serveur à moins de 2 h du début (RG-02).
+   */
+  annuler(id: number): Observable<RendezVous> {
+    return this.http.delete<RendezVous>(`/api/rendez-vous/${id}`);
   }
 }

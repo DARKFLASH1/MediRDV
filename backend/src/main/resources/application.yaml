@@ -40,6 +40,9 @@ medirdv:
     # docs/user-stories.md) : borne le calcul des créneaux libres, sinon la
     # récurrence hebdomadaire produirait des créneaux à l'infini (ADR 0005).
     horizon-jours: ${MEDIRDV_HORIZON_JOURS:56}
+    # Délai minimal avant le début pour que le patient annule ou reporte son
+    # rendez-vous (RG-02) : à exactement 2 h, l'opération est autorisée.
+    delai-annulation-heures: ${MEDIRDV_DELAI_ANNULATION_HEURES:2}
   verrou:
     # Routes accessibles SANS jeton (SecurityConfig) et donc aussi HORS du
     # verrou de première connexion RG-19 (ADR 0004). Même liste, deux usages :

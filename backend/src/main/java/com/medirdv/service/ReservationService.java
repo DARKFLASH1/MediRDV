@@ -27,9 +27,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Réservation d'un créneau par un patient (P4, sprint S4).
+ * Réservation et annulation d'un rendez-vous par un patient (P4 et P5, sprint
+ * S4).
  *
- * Règles couvertes :
+ * Règles couvertes à la réservation :
  * - RG-18 / RG-17 : un médecin désactivé ne peut pas être réservé ;
  * - RG-15 : le créneau doit être dans le futur, borné par l'horizon de
  *   réservation (RG-05), entièrement contenu dans une disponibilité du
@@ -40,6 +41,13 @@ import org.springframework.transaction.annotation.Transactional;
  * - RG-03 : pas de chevauchement actif pour le patient, quel que soit le
  *   médecin ;
  * - RG-16 : la création est historisée (ancien statut vide, nouveau RESERVE).
+ *
+ * Règles couvertes à l'annulation :
+ * - RG-12 : un patient n'annule que ses propres rendez-vous ;
+ * - RG-04 : seuls RESERVE et CONFIRME peuvent passer à ANNULE ;
+ * - RG-02 : le rendez-vous doit commencer dans au moins 2 h (exactement 2 h
+ *   est accepté) ;
+ * - RG-16 : le changement est historisé.
  *
  * Les chevauchements sont vérifiés par l'application pour produire un message
  * clair, mais la garantie en concurrence reste assurée par les contraintes
@@ -57,6 +65,7 @@ public class ReservationService {
 	private final HistoriqueStatutRepository historique;
 	private final ZoneId fuseauClinique;
 	private final int horizonJours;
+	private final int delaiAnnulationHeures;
 	private final Clock horloge;
 
 	public ReservationService(MedecinRepository medecins, PatientRepository patients,
@@ -70,6 +79,7 @@ public class ReservationService {
 		this.historique = historique;
 		this.fuseauClinique = clinique.zone();
 		this.horizonJours = reservation.horizonJours();
+		this.delaiAnnulationHeures = reservation.delaiAnnulationHeures();
 		this.horloge = horloge;
 	}
 
@@ -139,6 +149,52 @@ public class ReservationService {
 				patient.getUtilisateur()));
 
 		return RendezVousResponse.depuis(nouveau);
+	}
+
+	/**
+	 * Annule un rendez-vous du patient connecté (P5, sprint S4).
+	 *
+	 * Un rendez-vous appartenant à un autre patient est traité comme
+	 * introuvable (RG-12, 404) pour ne pas révéler son existence. Le statut
+	 * passe à ANNULE — le créneau redevient libre (RG-05) — et le changement
+	 * est historisé (RG-16).
+	 *
+	 * @param patientId      Identifiant du patient connecté (vient du jeton).
+	 * @param rendezVousId   Rendez-vous à annuler.
+	 */
+	@Transactional
+	public RendezVousResponse annuler(Long patientId, Long rendezVousId) {
+		var rdv = rendezVous.findById(rendezVousId)
+				.filter(existant -> existant.getPatient().getUtilisateurId()
+						.equals(patientId))
+				.orElseThrow(() -> new RessourceIntrouvable("Rendez-vous introuvable"));
+
+		// RG-04 : seuls RESERVE et CONFIRME peuvent être annulés ; ANNULE,
+		// ARRIVE, TERMINE et ABSENT sont refusés (vérifié avant RG-02 pour
+		// qu'un rendez-vous déjà clos ne soit pas masqué par la règle des 2 h).
+		StatutRendezVous ancienStatut = rdv.getStatut();
+		if (ancienStatut != StatutRendezVous.RESERVE
+				&& ancienStatut != StatutRendezVous.CONFIRME) {
+			throw new ExceptionMetier("RG-04",
+					"Seul un rendez-vous RESERVE ou CONFIRME peut être annulé (statut actuel : "
+							+ ancienStatut + ")");
+		}
+
+		// RG-02 : début − maintenant ≥ 2 h ; à exactement 2 h, accepté.
+		Instant maintenant = Instant.now(horloge);
+		Instant limite = rdv.getDebut().minus(delaiAnnulationHeures, ChronoUnit.HOURS);
+		if (maintenant.isAfter(limite)) {
+			throw new ExceptionMetier("RG-02",
+					"Annulation impossible : un rendez-vous ne peut être annulé que jusqu'à "
+							+ delaiAnnulationHeures + " h avant son début");
+		}
+
+		rdv.changerStatut(StatutRendezVous.ANNULE);
+		rendezVous.save(rdv);
+		// RG-16 : l'annulation est historisée avec le patient comme auteur.
+		historique.save(new HistoriqueStatut(rdv, ancienStatut, StatutRendezVous.ANNULE,
+				rdv.getPatient().getUtilisateur()));
+		return RendezVousResponse.depuis(rdv);
 	}
 
 	/**

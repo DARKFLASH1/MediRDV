@@ -35,11 +35,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -83,7 +86,7 @@ class ReservationServiceTest {
 	@BeforeEach
 	void initialiser() {
 		service = new ReservationService(medecins, patients, disponibilites, rendezVous, historique,
-				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56), HORLOGE);
+				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56, 2), HORLOGE);
 
 		var compteMedecin = new Utilisateur("karim@example.fr", "$2a$hash", "Benali", "Karim",
 				RoleUtilisateur.MEDECIN, true, false);
@@ -94,6 +97,16 @@ class ReservationServiceTest {
 				RoleUtilisateur.PATIENT, true, false);
 		ReflectionTestUtils.setField(comptePatient, "id", PATIENT_ID);
 		patient = new Patient(comptePatient, "0600000000");
+		// En base, l'identifiant du patient est porté par @MapsId.
+		ReflectionTestUtils.setField(patient, "utilisateurId", PATIENT_ID);
+	}
+
+	private RendezVous rendezVous(StatutRendezVous statut, String debut) {
+		Instant debutInstant = Instant.parse(debut);
+		var rdv = new RendezVous(medecin, patient, debutInstant,
+				debutInstant.plus(30, ChronoUnit.MINUTES), "Contrôle", statut);
+		ReflectionTestUtils.setField(rdv, "id", 42L);
+		return rdv;
 	}
 
 	private static CreerRendezVousRequest demande(String debut, String motif) {
@@ -290,6 +303,113 @@ class ReservationServiceTest {
 				.satisfies(e -> verifieRegle(e, "RG-03"));
 
 		verify(rendezVous, never()).saveAndFlush(any());
+		verifyNoInteractions(historique);
+	}
+
+	@Test
+	void annuleUnRendezVousReserveEtHistoriciseLAnnulation() {
+		var rdv = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		var reponse = service.annuler(PATIENT_ID, 42L);
+
+		assertThat(reponse.id()).isEqualTo(42L);
+		assertThat(reponse.statut()).isEqualTo("ANNULE");
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.ANNULE);
+		verify(rendezVous).save(rdv);
+
+		// RG-16 : ancien statut RESERVE → ANNULE, auteur = patient connecté.
+		var capteur = ArgumentCaptor.forClass(HistoriqueStatut.class);
+		verify(historique).save(capteur.capture());
+		var ligne = capteur.getValue();
+		assertThat(ligne.getRendezVous()).isSameAs(rdv);
+		assertThat(ligne.getAncienStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		assertThat(ligne.getNouveauStatut()).isEqualTo(StatutRendezVous.ANNULE);
+		assertThat(ligne.getAuteur()).isSameAs(patient.getUtilisateur());
+	}
+
+	@Test
+	void annuleUnRendezVousConfirme() {
+		var rdv = rendezVous(StatutRendezVous.CONFIRME, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		var reponse = service.annuler(PATIENT_ID, 42L);
+
+		assertThat(reponse.statut()).isEqualTo("ANNULE");
+		verify(historique).save(any(HistoriqueStatut.class));
+	}
+
+	@Test
+	void accepteUneAnnulationAExactementDeuxHeuresDuDebut() {
+		// HORLOGE = 07:00Z ; début à 09:00Z = exactement 2 h plus tard.
+		var rdv = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T09:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		var reponse = service.annuler(PATIENT_ID, 42L);
+
+		assertThat(reponse.statut()).isEqualTo("ANNULE");
+		verify(rendezVous).save(rdv);
+	}
+
+	@Test
+	void refuseUneAnnulationAMoinsDeDeuxHeuresDuDebut() {
+		// 08:59:59Z : une seconde de moins que les 2 h requises.
+		var rdv = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T08:59:59Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.annuler(PATIENT_ID, 42L))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining("2 h")
+				.satisfies(e -> verifieRegle(e, "RG-02"));
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		verify(rendezVous, never()).save(any());
+		verifyNoInteractions(historique);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = StatutRendezVous.class,
+			names = {"ARRIVE", "TERMINE", "ABSENT", "ANNULE"})
+	void refuseUneAnnulationDepuisUnStatutNonAnnulable(StatutRendezVous statut) {
+		// Choix d'un début à moins de 2 h pour prouver que RG-04 est
+		// contrôlée avant RG-02 : le refus cite la transition, pas le délai.
+		var rdv = rendezVous(statut, "2027-01-04T08:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.annuler(PATIENT_ID, 42L))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining(statut.name())
+				.satisfies(e -> verifieRegle(e, "RG-04"));
+
+		assertThat(rdv.getStatut()).isEqualTo(statut);
+		verify(rendezVous, never()).save(any());
+		verifyNoInteractions(historique);
+	}
+
+	@Test
+	void refuseDAnnulerLeRendezVousDUnAutrePatient() {
+		// Le rendez-vous existe mais appartient à un autre patient : traité
+		// comme introuvable (RG-12), sans révéler son existence.
+		var rdv = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.annuler(999L, 42L))
+				.isInstanceOf(RessourceIntrouvable.class)
+				.hasMessageContaining("Rendez-vous introuvable");
+
+		verify(rendezVous, never()).save(any());
+		verifyNoInteractions(historique);
+	}
+
+	@Test
+	void refuseDAnnulerUnRendezVousInconnu() {
+		given(rendezVous.findById(999L)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.annuler(PATIENT_ID, 999L))
+				.isInstanceOf(RessourceIntrouvable.class)
+				.hasMessageContaining("Rendez-vous introuvable");
+
+		verify(rendezVous, never()).save(any());
 		verifyNoInteractions(historique);
 	}
 }
