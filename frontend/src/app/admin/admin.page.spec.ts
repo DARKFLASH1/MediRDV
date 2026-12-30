@@ -23,13 +23,15 @@ describe('AdminPage', () => {
 
   /**
    * Les composants enfants chargent leurs données à l'initialisation : le
-   * catalogue deux fois (« spécialités » et « médecins » le consultent chacun)
-   * et la liste des médecins une fois. `match` recueille les deux appels
-   * simultanés là où `expectOne` exigerait une requête unique.
+   * catalogue deux fois (« spécialités » et « médecins » le consultent chacun),
+   * la liste des médecins une fois et la liste des comptes (A4) une fois.
+   * `match` recueille les deux appels simultanés là où `expectOne` exigerait
+   * une requête unique.
    */
   function flushEnfants() {
     httpTesting.match('/api/admin/specialites').forEach((requete) => requete.flush([]));
     httpTesting.expectOne('/api/admin/medecins').flush([]);
+    httpTesting.expectOne('/api/admin/comptes').flush([]);
   }
 
   function page(): AdminPage {

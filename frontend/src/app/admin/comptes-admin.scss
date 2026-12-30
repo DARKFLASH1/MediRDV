@@ -1,0 +1,41 @@
+.comptes {
+  max-width: 40rem;
+  margin: 2rem auto;
+
+  .erreur {
+    color: #b00020;
+    margin: 0.25rem 0;
+  }
+
+  .vide {
+    color: #5f6368;
+    font-style: italic;
+  }
+
+  mat-list-item {
+    .nom {
+      font-weight: 500;
+    }
+
+    .detail {
+      color: #5f6368;
+      font-size: 0.85rem;
+      margin-left: 1rem;
+    }
+
+    .statut {
+      margin-left: auto;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #1b5e20;
+
+      &.desactive {
+        color: #b00020;
+      }
+    }
+
+    button {
+      margin-left: 0.75rem;
+    }
+  }
+}
