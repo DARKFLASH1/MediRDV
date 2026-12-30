@@ -12,6 +12,7 @@
     }
     @if (auth.aLeRole('PATIENT')) {
       <a mat-button routerLink="/medecins">Trouver un médecin</a>
+      <a mat-button routerLink="/mes-rendez-vous">Mes rendez-vous</a>
     }
     <button mat-button (click)="auth.deconnexion()">Déconnexion</button>
   } @else {

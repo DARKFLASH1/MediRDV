@@ -104,10 +104,14 @@ class ReservationServiceTest {
 	}
 
 	private RendezVous rendezVous(StatutRendezVous statut, String debut) {
+		return rendezVousAvecId(42L, statut, debut);
+	}
+
+	private RendezVous rendezVousAvecId(long id, StatutRendezVous statut, String debut) {
 		Instant debutInstant = Instant.parse(debut);
 		var rdv = new RendezVous(medecin, patient, debutInstant,
 				debutInstant.plus(30, ChronoUnit.MINUTES), "Contrôle", statut);
-		ReflectionTestUtils.setField(rdv, "id", 42L);
+		ReflectionTestUtils.setField(rdv, "id", id);
 		return rdv;
 	}
 
@@ -578,5 +582,78 @@ class ReservationServiceTest {
 				.isInstanceOf(ConflitRendezVous.class)
 				.hasMessageContaining("déjà un rendez-vous")
 				.satisfies(e -> verifieRegle(e, "RG-03"));
+	}
+
+	@Test
+	void listeLesRendezVousEnDeuxSectionsTrieesEtAvecLeFuseauDeLaClinique() {
+		// HORLOGE = 2027-01-04 07:00Z. Sont à venir : les rendez-vous non clos
+		// dont la fin est postérieure à maintenant ; les autres sont passés.
+		var reserveTard = rendezVousAvecId(1L, StatutRendezVous.RESERVE,
+				"2027-01-04T10:00:00Z");
+		var confirmeTot = rendezVousAvecId(2L, StatutRendezVous.CONFIRME,
+				"2027-01-04T09:00:00Z");
+		var arriveEnCours = rendezVousAvecId(3L, StatutRendezVous.ARRIVE,
+				"2027-01-04T06:45:00Z");
+		var annuleFutur = rendezVousAvecId(4L, StatutRendezVous.ANNULE,
+				"2027-01-05T09:00:00Z");
+		var terminePasse = rendezVousAvecId(5L, StatutRendezVous.TERMINE,
+				"2027-01-03T09:00:00Z");
+		var absentPasse = rendezVousAvecId(6L, StatutRendezVous.ABSENT,
+				"2027-01-02T09:00:00Z");
+		given(rendezVous.trouverParPatient(PATIENT_ID)).willReturn(List.of(
+				reserveTard, confirmeTot, arriveEnCours, annuleFutur, terminePasse,
+				absentPasse));
+
+		var reponse = service.lister(PATIENT_ID);
+
+		assertThat(reponse.fuseau()).isEqualTo("Europe/Paris");
+		// À venir : du plus proche au plus lointain.
+		assertThat(reponse.aVenir()).extracting(r -> r.id())
+				.containsExactly(3L, 2L, 1L);
+		// Passés : du plus récent au plus ancien.
+		assertThat(reponse.passes()).extracting(r -> r.id())
+				.containsExactly(4L, 5L, 6L);
+		// Contenu complet : médecin, spécialité, motif, statut, horaires UTC.
+		var premier = reponse.aVenir().get(0);
+		assertThat(premier.nomMedecin()).isEqualTo("Benali");
+		assertThat(premier.prenomMedecin()).isEqualTo("Karim");
+		assertThat(premier.specialite()).isEqualTo("Cardiologie");
+		assertThat(premier.motif()).isEqualTo("Contrôle");
+		assertThat(premier.statut()).isEqualTo("ARRIVE");
+		assertThat(premier.debut()).isEqualTo("2027-01-04T06:45:00Z");
+	}
+
+	@Test
+	void listeLesRendezVousDuPatientConnecteUniquement() {
+		given(rendezVous.trouverParPatient(PATIENT_ID)).willReturn(List.of());
+
+		var reponse = service.lister(PATIENT_ID);
+
+		assertThat(reponse.aVenir()).isEmpty();
+		assertThat(reponse.passes()).isEmpty();
+		verify(rendezVous).trouverParPatient(PATIENT_ID);
+	}
+
+	@Test
+	void consulteUnRendezVousDuPatientConnecte() {
+		var rdv = rendezVous(StatutRendezVous.CONFIRME, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		var reponse = service.consulter(PATIENT_ID, 42L);
+
+		assertThat(reponse.id()).isEqualTo(42L);
+		assertThat(reponse.statut()).isEqualTo("CONFIRME");
+		assertThat(reponse.motif()).isEqualTo("Contrôle");
+	}
+
+	@Test
+	void refuseDeConsulterLeRendezVousDUnAutrePatient() {
+		// RG-12 : un rendez-vous d'autrui est traité comme introuvable (404).
+		var rdv = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.consulter(999L, 42L))
+				.isInstanceOf(RessourceIntrouvable.class)
+				.hasMessageContaining("Rendez-vous introuvable");
 	}
 }

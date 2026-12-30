@@ -57,6 +57,19 @@ describe('RendezVousService', () => {
     expect(resultat?.statut).toBe('RESERVE');
   });
 
+  it('liste mes rendez-vous en deux sections avec le fuseau (P7)', () => {
+    let resultat: { fuseau: string; aVenir: RendezVous[]; passes: RendezVous[] } | undefined;
+    service.lister().subscribe((liste) => (resultat = liste));
+
+    const requete = httpTesting.expectOne('/api/rendez-vous');
+    expect(requete.request.method).toBe('GET');
+    requete.flush({ fuseau: 'Europe/Paris', aVenir: [RDV], passes: [] });
+
+    expect(resultat?.fuseau).toBe('Europe/Paris');
+    expect(resultat?.aVenir).toEqual([RDV]);
+    expect(resultat?.passes).toEqual([]);
+  });
+
   it('annule un rendez-vous par un DELETE sur son identifiant (P5)', () => {
     let resultat: RendezVous | undefined;
     service.annuler(99).subscribe((rdv) => (resultat = rdv));

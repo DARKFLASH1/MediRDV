@@ -1,0 +1,117 @@
+<mat-card class="mes-rendez-vous">
+  <mat-card-header>
+    <mat-card-title>Mes rendez-vous</mat-card-title>
+    <mat-card-subtitle
+      >Vos prochaines consultations et votre historique — heures affichées en
+      {{ fuseau() }}</mat-card-subtitle
+    >
+  </mat-card-header>
+  <mat-card-content>
+    <div class="entete-actions">
+      <a mat-flat-button color="primary" routerLink="/medecins">Prendre un rendez-vous</a>
+    </div>
+
+    @if (message(); as texte) {
+      <p class="succes" role="status">{{ texte }}</p>
+    }
+    @if (erreurAction(); as texte) {
+      <p class="erreur" role="alert">{{ texte }}</p>
+    }
+    @if (erreur(); as texte) {
+      <p class="erreur" role="alert">{{ texte }}</p>
+    } @else if (donnees(); as d) {
+      <mat-tab-group
+        [selectedIndex]="onglet() === 'passes' ? 1 : 0"
+        (selectedIndexChange)="changerOnglet($event)"
+        animationDuration="0ms"
+      >
+        <mat-tab [label]="'À venir (' + d.aVenir.length + ')'">
+          @if (d.aVenir.length === 0) {
+            <div class="vide">
+              <p>Vous n'avez aucun rendez-vous à venir.</p>
+              <a mat-stroked-button routerLink="/medecins">Trouver un médecin</a>
+            </div>
+          } @else {
+            <div class="liste">
+              @for (rdv of d.aVenir; track rdv.id) {
+                <mat-card class="rendez-vous" appearance="outlined">
+                  <div class="carte">
+                    <div class="date-bloc" aria-hidden="true">
+                      <span class="jour">{{ jour(rdv.debut) }}</span>
+                      <span class="mois">{{ mois(rdv.debut) }}</span>
+                    </div>
+                    <div class="infos">
+                      <p class="heure">{{ plageHoraire(rdv) }}</p>
+                      <p class="medecin">Dr {{ rdv.prenomMedecin }} {{ rdv.nomMedecin }}</p>
+                      <p class="specialite">{{ rdv.specialite }}</p>
+                      <p class="date-complete">{{ dateLongue(rdv.debut) }}</p>
+                      <p class="motif">{{ rdv.motif }}</p>
+                    </div>
+                    <span class="badge statut-{{ rdv.statut.toLowerCase() }}">{{
+                      statutLibelle(rdv.statut)
+                    }}</span>
+                  </div>
+                  @if (estModifiable(rdv)) {
+                    <div class="actions">
+                      <button
+                        mat-button
+                        type="button"
+                        [disabled]="!peutModifier(rdv) || actionEnCours()"
+                        (click)="ouvrirReport(rdv)"
+                      >
+                        Reporter
+                      </button>
+                      <button
+                        mat-button
+                        color="warn"
+                        type="button"
+                        [disabled]="!peutModifier(rdv) || actionEnCours()"
+                        (click)="demanderAnnulation(rdv)"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                    @if (!peutModifier(rdv)) {
+                      <p class="info" role="note">
+                        Annulation et report impossibles moins de 2 h avant le rendez-vous.
+                      </p>
+                    }
+                  }
+                </mat-card>
+              }
+            </div>
+          }
+        </mat-tab>
+
+        <mat-tab [label]="'Passés (' + d.passes.length + ')'">
+          @if (d.passes.length === 0) {
+            <p class="vide">Aucun rendez-vous passé pour le moment.</p>
+          } @else {
+            <div class="liste">
+              @for (rdv of d.passes; track rdv.id) {
+                <mat-card class="rendez-vous" appearance="outlined">
+                  <div class="carte">
+                    <div class="date-bloc" aria-hidden="true">
+                      <span class="jour">{{ jour(rdv.debut) }}</span>
+                      <span class="mois">{{ mois(rdv.debut) }}</span>
+                    </div>
+                    <div class="infos">
+                      <p class="heure">{{ plageHoraire(rdv) }}</p>
+                      <p class="medecin">Dr {{ rdv.prenomMedecin }} {{ rdv.nomMedecin }}</p>
+                      <p class="specialite">{{ rdv.specialite }}</p>
+                      <p class="date-complete">{{ dateLongue(rdv.debut) }}</p>
+                      <p class="motif">{{ rdv.motif }}</p>
+                    </div>
+                    <span class="badge statut-{{ rdv.statut.toLowerCase() }}">{{
+                      statutLibelle(rdv.statut)
+                    }}</span>
+                  </div>
+                </mat-card>
+              }
+            </div>
+          }
+        </mat-tab>
+      </mat-tab-group>
+    }
+  </mat-card-content>
+</mat-card>
