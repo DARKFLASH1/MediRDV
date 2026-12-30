@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,7 @@ import com.medirdv.entity.RoleUtilisateur;
 import com.medirdv.entity.Utilisateur;
 import com.medirdv.exception.ConflitRendezVous;
 import com.medirdv.exception.ExceptionMetier;
+import com.medirdv.exception.RessourceIntrouvable;
 import com.medirdv.security.JwtAuthenticationFilter;
 import com.medirdv.security.JwtService;
 import com.medirdv.security.SecurityConfig;
@@ -127,6 +129,52 @@ class RendezVousControllerTest {
 				.andExpect(jsonPath("$.code").value("RG-01"))
 				.andExpect(jsonPath("$.message").value(
 						"Ce créneau n'est plus disponible : choisissez-en un autre"));
+	}
+
+	@Test
+	void unPatientAnnuleSonRendezVous() throws Exception {
+		given(reservationService.annuler(5L, 99L)).willReturn(new RendezVousResponse(99L, 10L,
+				"Benali", "Karim", "Cardiologie", 5L, "Martin", "Claire",
+				"2027-01-04T08:00:00Z", "2027-01-04T08:30:00Z", "ANNULE",
+				"Consultation de contrôle"));
+
+		mockMvc.perform(delete("/api/rendez-vous/99")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(99))
+				.andExpect(jsonPath("$.statut").value("ANNULE"));
+	}
+
+	@Test
+	void uneAnnulationAMoinsDeDeuxHeuresRenvoie400AvecRG02() throws Exception {
+		given(reservationService.annuler(5L, 99L)).willThrow(new ExceptionMetier("RG-02",
+				"Annulation impossible : un rendez-vous ne peut être annulé que jusqu'à 2 h avant son début"));
+
+		mockMvc.perform(delete("/api/rendez-vous/99")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("RG-02"))
+				.andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("2 h")));
+	}
+
+	@Test
+	void annulerUnRendezVousInconnuOuDUnAutrePatientRenvoie404() throws Exception {
+		given(reservationService.annuler(5L, 404L))
+				.willThrow(new RessourceIntrouvable("Rendez-vous introuvable"));
+
+		mockMvc.perform(delete("/api/rendez-vous/404")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Rendez-vous introuvable"));
+	}
+
+	@Test
+	void unMedecinNePeutPasAnnulerLeRendezVousDunPatient() throws Exception {
+		mockMvc.perform(delete("/api/rendez-vous/99")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN)))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(reservationService);
 	}
 
 	@Test
