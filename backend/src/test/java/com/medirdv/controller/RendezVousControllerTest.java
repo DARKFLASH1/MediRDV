@@ -5,13 +5,16 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.medirdv.dto.CreerRendezVousRequest;
+import com.medirdv.dto.MesRendezVousResponse;
 import com.medirdv.dto.RendezVousResponse;
 import com.medirdv.dto.ReporterRendezVousRequest;
+import java.util.List;
 import com.medirdv.entity.RoleUtilisateur;
 import com.medirdv.entity.Utilisateur;
 import com.medirdv.exception.ConflitRendezVous;
@@ -260,6 +263,52 @@ class RendezVousControllerTest {
 						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(DEMANDE_REPORT))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(reservationService);
+	}
+
+	@Test
+	void unPatientConsulteSesRendezVousEnDeuxSections() throws Exception {
+		given(reservationService.lister(5L)).willReturn(new MesRendezVousResponse(
+				"Europe/Paris", List.of(reponse()), List.of()));
+
+		mockMvc.perform(get("/api/rendez-vous")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.fuseau").value("Europe/Paris"))
+				.andExpect(jsonPath("$.aVenir[0].id").value(99))
+				.andExpect(jsonPath("$.aVenir[0].specialite").value("Cardiologie"))
+				.andExpect(jsonPath("$.aVenir[0].motif").value("Consultation de contrôle"))
+				.andExpect(jsonPath("$.passes").isArray());
+	}
+
+	@Test
+	void unPatientConsulteUnDeSesRendezVous() throws Exception {
+		given(reservationService.consulter(5L, 99L)).willReturn(reponse());
+
+		mockMvc.perform(get("/api/rendez-vous/99")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(99))
+				.andExpect(jsonPath("$.statut").value("RESERVE"));
+	}
+
+	@Test
+	void consulterLeRendezVousDUnAutrePatientRenvoie404() throws Exception {
+		given(reservationService.consulter(5L, 99L))
+				.willThrow(new RessourceIntrouvable("Rendez-vous introuvable"));
+
+		mockMvc.perform(get("/api/rendez-vous/99")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value("Rendez-vous introuvable"));
+	}
+
+	@Test
+	void unMedecinNePeutPasConsulterLesRendezVousDunPatient() throws Exception {
+		mockMvc.perform(get("/api/rendez-vous")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN)))
 				.andExpect(status().isForbidden());
 
 		verifyNoInteractions(reservationService);

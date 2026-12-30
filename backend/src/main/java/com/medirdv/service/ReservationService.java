@@ -3,6 +3,7 @@ package com.medirdv.service;
 import com.medirdv.config.CliniqueProperties;
 import com.medirdv.config.ReservationProperties;
 import com.medirdv.dto.CreerRendezVousRequest;
+import com.medirdv.dto.MesRendezVousResponse;
 import com.medirdv.dto.RendezVousResponse;
 import com.medirdv.dto.ReporterRendezVousRequest;
 import com.medirdv.entity.Disponibilite;
@@ -25,6 +26,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +63,11 @@ import org.springframework.transaction.annotation.Transactional;
  *   le nouveau est validé comme une réservation (RG-15, RG-01, RG-03, RG-18)
  *   et, s'il est refusé, la transaction est annulée — l'ancien reste inchangé ;
  * - RG-16 : l'annulation de l'ancien et la création du nouveau sont tracées.
+ *
+ * Règles couvertes à la consultation (P7, RG-12, RG-13) :
+ * - un patient ne voit que ses propres rendez-vous ;
+ * - les rendez-vous sont séparés en à venir et passés, et le fuseau de la
+ *   clinique est renvoyé pour l'affichage en heure locale.
  *
  * Les chevauchements sont vérifiés par l'application pour produire un message
  * clair, mais la garantie en concurrence reste assurée par les contraintes
@@ -190,6 +199,52 @@ public class ReservationService {
 		historique.save(new HistoriqueStatut(ancien, ancienStatut,
 				StatutRendezVous.ANNULE, patient.getUtilisateur()));
 		return reponse;
+	}
+
+	/**
+	 * Liste les rendez-vous du patient connecté (P7, sprint S4) en deux
+	 * sections : à venir (réservés, confirmés ou arrivés, non terminés dans
+	 * le temps ; du plus proche au plus lointain) et passés (terminés,
+	 * annulés, absents ou déjà écoulés ; du plus récent au plus ancien).
+	 *
+	 * Seuls les rendez-vous du patient du jeton sont lus (RG-12).
+	 *
+	 * @param patientId Identifiant du patient connecté (vient du jeton).
+	 */
+	@Transactional(readOnly = true)
+	public MesRendezVousResponse lister(Long patientId) {
+		Instant maintenant = Instant.now(horloge);
+		List<RendezVous> aVenir = new ArrayList<>();
+		List<RendezVous> passes = new ArrayList<>();
+		for (RendezVous rdv : rendezVous.trouverParPatient(patientId)) {
+			(estAVenir(rdv, maintenant) ? aVenir : passes).add(rdv);
+		}
+		aVenir.sort(Comparator.comparing(RendezVous::getDebut));
+		passes.sort(Comparator.comparing(RendezVous::getDebut).reversed());
+		return new MesRendezVousResponse(fuseauClinique.getId(),
+				aVenir.stream().map(RendezVousResponse::depuis).toList(),
+				passes.stream().map(RendezVousResponse::depuis).toList());
+	}
+
+	/**
+	 * Consulte un rendez-vous du patient connecté (P7). Un rendez-vous
+	 * appartenant à un autre patient est traité comme introuvable (RG-12,
+	 * 404), comme pour l'annulation et le report.
+	 *
+	 * @param patientId    Identifiant du patient connecté (vient du jeton).
+	 * @param rendezVousId Rendez-vous demandé.
+	 */
+	@Transactional(readOnly = true)
+	public RendezVousResponse consulter(Long patientId, Long rendezVousId) {
+		return RendezVousResponse.depuis(chargerRendezVousDuPatient(patientId, rendezVousId));
+	}
+
+	private static boolean estAVenir(RendezVous rdv, Instant maintenant) {
+		var statut = rdv.getStatut();
+		boolean nonClos = statut == StatutRendezVous.RESERVE
+				|| statut == StatutRendezVous.CONFIRME
+				|| statut == StatutRendezVous.ARRIVE;
+		return nonClos && rdv.getFin().isAfter(maintenant);
 	}
 
 	private Medecin chargerMedecinActif(Long medecinId) {

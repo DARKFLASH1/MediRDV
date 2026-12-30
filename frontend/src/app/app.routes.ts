@@ -8,6 +8,7 @@ import { InscriptionPage } from './inscription/inscription.page';
 import { MedecinProfilPage } from './medecins/medecin-profil.page';
 import { MedecinsPage } from './medecins/medecins.page';
 import { MotDePassePage } from './mot-de-passe/mot-de-passe.page';
+import { MesRendezVousPage } from './rendezvous/mes-rendez-vous.page';
 
 export const routes: Routes = [
   // Pages publiques.
@@ -45,6 +46,15 @@ export const routes: Routes = [
   {
     path: 'medecins/:id',
     component: MedecinProfilPage,
+    canActivate: [gardeConnexion],
+    data: { roles: ['PATIENT'] },
+  },
+
+  // Mes rendez-vous (P7) : le patient ne voit que ses propres rendez-vous
+  // (RG-12) — le serveur filtre par l'identité du jeton.
+  {
+    path: 'mes-rendez-vous',
+    component: MesRendezVousPage,
     canActivate: [gardeConnexion],
     data: { roles: ['PATIENT'] },
   },

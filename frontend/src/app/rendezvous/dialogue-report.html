@@ -1,0 +1,54 @@
+<h2 mat-dialog-title>Reporter ce rendez-vous</h2>
+<mat-dialog-content>
+  <p class="recapitulatif">
+    Dr {{ donnees.rendezVous.prenomMedecin }} {{ donnees.rendezVous.nomMedecin }} ({{
+      donnees.rendezVous.specialite
+    }}) — actuellement le {{ dateHeure(donnees.rendezVous.debut) }}, motif :
+    {{ donnees.rendezVous.motif }}.
+  </p>
+
+  @if (erreur(); as message) {
+    <p class="erreur" role="alert">{{ message }}</p>
+  }
+
+  @if (profil(); as p) {
+    @if (p.jours.length === 0) {
+      <p class="vide" role="status">Aucun créneau libre disponible pour le moment.</p>
+    } @else {
+      <p class="consigne">Choisissez un nouveau créneau libre :</p>
+      @for (jour of p.jours; track jour.date) {
+        <section class="jour">
+          <h3>{{ libelleJour(jour.date) }}</h3>
+          <div class="grille">
+            @for (creneau of jour.creneaux; track creneau.debut) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="creneau"
+                [class.actif]="selection()?.debut === creneau.debut"
+                [disabled]="enCours()"
+                (click)="choisir(creneau)"
+              >
+                {{ heure(creneau.debut) }}
+              </button>
+            }
+          </div>
+        </section>
+      }
+    }
+  } @else if (!erreur()) {
+    <p>Chargement des créneaux…</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="fermer()" [disabled]="enCours()">Annuler</button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    (click)="confirmer()"
+    [disabled]="!selection() || enCours()"
+  >
+    Confirmer le report
+  </button>
+</mat-dialog-actions>

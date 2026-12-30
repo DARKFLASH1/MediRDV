@@ -20,6 +20,16 @@ export interface ReporterRendezVous {
   debut: string;
 }
 
+/** Mes rendez-vous séparés en deux sections — miroir de MesRendezVousResponse (P7). */
+export interface MesRendezVous {
+  /** Fuseau IANA de la clinique : à passer à Intl pour l'affichage (RG-13). */
+  fuseau: string;
+  /** Rendez-vous à venir, du plus proche au plus lointain. */
+  aVenir: RendezVous[];
+  /** Rendez-vous passés (terminés, annulés, absents ou écoulés). */
+  passes: RendezVous[];
+}
+
 /** Rendez-vous renvoyé par l'API — miroir de RendezVousResponse (P4, P7). */
 export interface RendezVous {
   id: number;
@@ -52,6 +62,15 @@ export class RendezVousService {
   /** Réserve un créneau et renvoie le rendez-vous créé au statut RESERVE. */
   reserver(demande: CreerRendezVous): Observable<RendezVous> {
     return this.http.post<RendezVous>('/api/rendez-vous', demande);
+  }
+
+  /**
+   * Liste les rendez-vous du patient connecté (P7), en deux sections à venir
+   * et passés, avec le fuseau de la clinique (RG-13). Seuls les rendez-vous
+   * du patient du jeton sont renvoyés (RG-12).
+   */
+  lister(): Observable<MesRendezVous> {
+    return this.http.get<MesRendezVous>('/api/rendez-vous');
   }
 
   /**
