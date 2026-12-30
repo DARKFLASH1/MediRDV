@@ -1,0 +1,39 @@
+<mat-card class="comptes">
+  <mat-card-header>
+    <mat-card-title>Comptes de la clinique</mat-card-title>
+    <mat-card-subtitle
+      >Désactiver retire l'accès sans supprimer l'historique (RG-17) — un compte désactivé reste
+      listé ici pour être réactivé</mat-card-subtitle
+    >
+  </mat-card-header>
+  <mat-card-content>
+    @if (erreur(); as message) {
+      <p class="erreur" role="alert">{{ message }}</p>
+    }
+
+    @if (liste().length === 0) {
+      <p class="vide">Aucun compte pour le moment.</p>
+    } @else {
+      <mat-list>
+        @for (compte of liste(); track compte.id) {
+          <mat-list-item>
+            <span class="nom">{{ compte.nom }} {{ compte.prenom }}</span>
+            <span class="detail">{{ compte.role }} · {{ compte.email }}</span>
+            <span class="statut" [class.desactive]="!compte.actif">
+              {{ compte.actif ? 'Actif' : 'Désactivé' }}
+            </span>
+            <button
+              mat-button
+              [color]="compte.actif ? 'warn' : 'primary'"
+              type="button"
+              (click)="changerActivation(compte)"
+              [disabled]="enCours()"
+            >
+              {{ compte.actif ? 'Désactiver' : 'Réactiver' }}
+            </button>
+          </mat-list-item>
+        }
+      </mat-list>
+    }
+  </mat-card-content>
+</mat-card>

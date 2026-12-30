@@ -12,6 +12,9 @@ import com.medirdv.entity.Medecin;
  * @param prenom                   Prénom du médecin.
  * @param specialite               Nom de la spécialité rattachée.
  * @param dureeConsultationMinutes Durée fixe d'une consultation (minutes).
+ * @param actif                    {@code false} = compte désactivé (RG-17) :
+ *                                 le médecin reste listé ici — l'admin doit
+ *                                 pouvoir le réactiver.
  */
 public record MedecinResponse(
 		Long id,
@@ -19,12 +22,13 @@ public record MedecinResponse(
 		String nom,
 		String prenom,
 		String specialite,
-		int dureeConsultationMinutes) {
+		int dureeConsultationMinutes,
+		boolean actif) {
 
 	public static MedecinResponse depuis(Medecin medecin) {
 		var compte = medecin.getUtilisateur();
 		return new MedecinResponse(medecin.getId(), compte.getEmail(), compte.getNom(),
 				compte.getPrenom(), medecin.getSpecialite().getNom(),
-				medecin.getDureeConsultationMinutes());
+				medecin.getDureeConsultationMinutes(), compte.isActif());
 	}
 }

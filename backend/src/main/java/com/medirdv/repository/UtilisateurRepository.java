@@ -2,6 +2,7 @@ package com.medirdv.repository;
 
 import com.medirdv.entity.RoleUtilisateur;
 import com.medirdv.entity.Utilisateur;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -27,4 +28,12 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
 	@Query("SELECT CASE WHEN COUNT(u) > 0 THEN TRUE ELSE FALSE END FROM Utilisateur u "
 			+ "WHERE u.role = :role")
 	boolean existeAvecRole(@Param("role") RoleUtilisateur role);
+
+	/**
+	 * Tous les comptes de la clinique pour l'espace admin (A4) : la liste
+	 * sert à désactiver/réactiver, donc les comptes désactivés y figurent
+	 * aussi — c'est par là qu'on les retrouve pour les réactiver.
+	 */
+	@Query("SELECT u FROM Utilisateur u ORDER BY u.nom, u.prenom")
+	List<Utilisateur> listerTout();
 }

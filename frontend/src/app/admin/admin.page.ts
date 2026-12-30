@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../auth/auth.service';
 import { AdminService, CompteCree } from './admin.service';
+import { ComptesAdminComponent } from './comptes-admin';
 import { MedecinsAdminComponent } from './medecins-admin';
 import { SpecialitesAdminComponent } from './specialites-admin';
 
@@ -26,6 +27,7 @@ import { SpecialitesAdminComponent } from './specialites-admin';
     MatButtonModule,
     SpecialitesAdminComponent,
     MedecinsAdminComponent,
+    ComptesAdminComponent,
   ],
   styleUrl: './admin.page.scss',
   templateUrl: './admin.page.html',

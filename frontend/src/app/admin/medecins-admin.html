@@ -100,6 +100,9 @@
               >{{ medecin.specialite }} · {{ medecin.dureeConsultationMinutes }} min</span
             >
             <span class="detail">{{ medecin.email }}</span>
+            @if (!medecin.actif) {
+              <span class="detail desactive">Désactivé (RG-17)</span>
+            }
           </mat-list-item>
         }
       </mat-list>

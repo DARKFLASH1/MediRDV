@@ -86,7 +86,7 @@ class AdminMedecinControllerTest {
 	void unAdminListeLesMedecins() throws Exception {
 		given(medecinService.lister())
 				.willReturn(List.of(new MedecinResponse(7L, "claire@example.fr", "Martin",
-						"Claire", "Cardiologie", 30)));
+						"Claire", "Cardiologie", 30, true)));
 
 		mockMvc.perform(get("/api/admin/medecins")
 						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.ADMIN)))

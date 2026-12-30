@@ -97,6 +97,18 @@ public class Utilisateur {
 		return actif;
 	}
 
+	/**
+	 * Active ou désactive le compte (RG-17) : un compte désactivé n'est jamais
+	 * supprimé — ses rendez-vous et leur historique restent consultables.
+	 * C'est {@code CompteAdminService} qui décide, les refus (propre compte,
+	 * rendez-vous à venir) sont traités avant d'appeler ce setter.
+	 *
+	 * @param actif {@code false} = désactivé, ne peut plus se connecter.
+	 */
+	public void setActif(boolean actif) {
+		this.actif = actif;
+	}
+
 	public boolean isMotDePasseTemporaire() {
 		return motDePasseTemporaire;
 	}

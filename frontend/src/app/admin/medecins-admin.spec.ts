@@ -13,6 +13,7 @@ describe('MedecinsAdminComponent', () => {
     prenom: 'Claire',
     specialite: 'Cardiologie',
     dureeConsultationMinutes: 30,
+    actif: true,
   };
 
   beforeEach(async () => {

@@ -27,6 +27,19 @@ export interface Medecin {
   prenom: string;
   specialite: string;
   dureeConsultationMinutes: number;
+  /** false = compte désactivé (RG-17), toujours listé pour pouvoir le réactiver. */
+  actif: boolean;
+}
+
+/** Compte de la clinique dans l'espace admin (A4) : tous rôles, désactivés compris. */
+export interface CompteAdmin {
+  id: number;
+  email: string;
+  nom: string;
+  prenom: string;
+  role: string;
+  /** false = désactivé : ne peut plus se connecter (RG-17). */
+  actif: boolean;
 }
 
 /**
@@ -63,5 +76,15 @@ export class AdminService {
 
   listerMedecins(): Observable<Medecin[]> {
     return this.http.get<Medecin[]>('/api/admin/medecins');
+  }
+
+  /** Tous les comptes, désactivés compris (A4, RG-17). */
+  listerComptes(): Observable<CompteAdmin[]> {
+    return this.http.get<CompteAdmin[]>('/api/admin/comptes');
+  }
+
+  /** Désactive (actif=false) ou réactive (actif=true) un compte (A4, RG-17). */
+  changerActivation(id: number, actif: boolean): Observable<CompteAdmin> {
+    return this.http.patch<CompteAdmin>(`/api/admin/comptes/${id}`, { actif });
   }
 }
