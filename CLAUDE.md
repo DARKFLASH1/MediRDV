@@ -14,6 +14,8 @@ démarche DevOps (CI, tests, Docker, documentation).
   checks `Backend` et `Frontend` verts avant fusion)
 - Sprint **S2 (authentification et rôles) terminé** : PR #33 et #34 fusionnées, tag `v0.2.0`,
   milestone S2 clôturée
+- Sprint **S3 (médecins et disponibilités) terminé** : PR #36 à #40 fusionnées, tag `v0.3.0`,
+  milestone S3 clôturée
 - Fait (S0) : plan, user stories et règles métier (`docs/user-stories.md`), modèle de données
   (`docs/modele-donnees.md`), ADR 0001 acceptée, maquettes (`docs/maquettes/`), backlog GitHub
   (issues #2 à #25, milestones S1 à S6, Project « MediRDV » en Kanban)
@@ -23,7 +25,12 @@ démarche DevOps (CI, tests, Docker, documentation).
 - Fait (S2) : inscription et connexion JWT stateless + routes protégées (#7), création de comptes
   secrétaires par l'ADMIN avec mot de passe temporaire (#8), ADR 0002 et ADR 0003, migration V2,
   initialiseur du compte ADMIN en profil dev
-- Prochaine étape : sprint **S3 — médecins et disponibilités** (issues #9 à #13)
+- Fait (S3) : spécialités gérées par l'ADMIN (#12), création des comptes médecins et verrou de
+  première connexion RG-19 (#11), disponibilités hebdomadaires du médecin (#10), créneaux libres
+  calculés à la volée sur 8 semaines (#9), désactivation/réactivation des comptes (#13), ADR 0004
+  et ADR 0005, migrations V3 et V4, pages `/disponibilites`, `/medecins`, `/medecins/:id` et
+  espace `/admin` complété
+- Prochaine étape : sprint **S4 — réservation** (issues #14 à #18)
 
 ## Stack
 
