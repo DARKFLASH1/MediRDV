@@ -1,10 +1,12 @@
 import { Routes } from '@angular/router';
 import { AdminPage } from './admin/admin.page';
+import { AgendaMedecinPage } from './agenda/agenda-medecin.page';
 import { gardeConnexion } from './auth/auth.guard';
 import { ConnexionPage } from './connexion/connexion.page';
 import { DisponibilitesPage } from './disponibilites/disponibilites.page';
 import { HealthPage } from './health/health.page';
 import { InscriptionPage } from './inscription/inscription.page';
+import { LayoutPersonnel } from './layout-personnel/layout-personnel';
 import { MedecinProfilPage } from './medecins/medecin-profil.page';
 import { MedecinsPage } from './medecins/medecins.page';
 import { MotDePassePage } from './mot-de-passe/mot-de-passe.page';
@@ -23,6 +25,18 @@ export const routes: Routes = [
     component: AdminPage,
     canActivate: [gardeConnexion],
     data: { roles: ['ADMIN'] },
+  },
+
+  // Espace médecin (S5) : layout du personnel partagé, agenda (M2/M3).
+  {
+    path: 'medecin',
+    component: LayoutPersonnel,
+    canActivate: [gardeConnexion],
+    data: { roles: ['MEDECIN'] },
+    children: [
+      { path: '', redirectTo: 'agenda', pathMatch: 'full' },
+      { path: 'agenda', component: AgendaMedecinPage },
+    ],
   },
 
   // Mes disponibilités (M1) : réservé au médecin (RG-12) — le serveur ne

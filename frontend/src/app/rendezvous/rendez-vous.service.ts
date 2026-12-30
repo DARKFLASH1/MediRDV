@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { StatutRendezVous } from './statut-rendez-vous';
 
 /** Demande de réservation d'un créneau (P4) — miroir de CreerRendezVousRequest. */
 export interface CreerRendezVous {
@@ -40,10 +41,12 @@ export interface RendezVous {
   patientId: number;
   nomPatient: string;
   prenomPatient: string;
+  /** Téléphone du patient (visible par le personnel soignant). */
+  telephonePatient?: string;
   /** Début et fin, instants UTC ISO-8601 (RG-13). */
   debut: string;
   fin: string;
-  statut: 'RESERVE' | 'CONFIRME' | 'ARRIVE' | 'TERMINE' | 'ANNULE' | 'ABSENT';
+  statut: StatutRendezVous;
   motif: string;
 }
 

@@ -15,14 +15,15 @@ import com.medirdv.entity.RendezVous;
  * @param patientId    Identifiant du patient.
  * @param nomPatient   Nom du patient.
  * @param prenomPatient Prénom du patient.
+ * @param telephonePatient Téléphone du patient (visible par le personnel soignant).
  * @param debut        Début, instant UTC ISO-8601.
  * @param fin          Fin, instant UTC ISO-8601.
  * @param statut       Statut (RESERVE, CONFIRME, …).
  * @param motif        Motif de consultation.
  */
 public record RendezVousResponse(Long id, Long medecinId, String nomMedecin, String prenomMedecin,
-		String specialite, Long patientId, String nomPatient, String prenomPatient, String debut,
-		String fin, String statut, String motif) {
+		String specialite, Long patientId, String nomPatient, String prenomPatient,
+		String telephonePatient, String debut, String fin, String statut, String motif) {
 
 	public static RendezVousResponse depuis(RendezVous rendezVous) {
 		var medecin = rendezVous.getMedecin();
@@ -30,8 +31,8 @@ public record RendezVousResponse(Long id, Long medecinId, String nomMedecin, Str
 		var patient = rendezVous.getPatient().getUtilisateur();
 		return new RendezVousResponse(rendezVous.getId(), medecin.getId(), compteMedecin.getNom(),
 				compteMedecin.getPrenom(), medecin.getSpecialite().getNom(), patient.getId(),
-				patient.getNom(), patient.getPrenom(), rendezVous.getDebut().toString(),
-				rendezVous.getFin().toString(), rendezVous.getStatut().name(),
-				rendezVous.getMotif());
+				patient.getNom(), patient.getPrenom(), rendezVous.getPatient().getTelephone(),
+				rendezVous.getDebut().toString(), rendezVous.getFin().toString(),
+				rendezVous.getStatut().name(), rendezVous.getMotif());
 	}
 }

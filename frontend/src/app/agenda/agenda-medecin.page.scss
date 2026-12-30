@@ -1,0 +1,209 @@
+.agenda {
+  max-width: 84rem;
+  margin: 0 auto;
+}
+
+.entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+
+  h1 {
+    font: var(--mat-sys-headline-small);
+    margin: 0;
+  }
+
+  .fuseau {
+    color: #5f6368;
+    font-size: 0.85rem;
+    margin: 0;
+  }
+}
+
+.barre-outils {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+
+  .periode {
+    margin: 0 0.5rem;
+  }
+
+  .vues {
+    margin-left: auto;
+  }
+}
+
+.erreur {
+  color: #b00020;
+}
+
+.contenu {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.grille {
+  background: #fff;
+  border: 1px solid #e0e3e7;
+  border-radius: 0.75rem;
+  display: grid;
+  flex: 1;
+  grid-template-columns: 4rem repeat(var(--nb-jours, 7), minmax(0, 1fr));
+  grid-template-rows: 3rem repeat(20, 2.25rem);
+  overflow: hidden;
+  position: relative;
+}
+
+.coin,
+.entete-jour {
+  background: #f7f9fc;
+  border-bottom: 1px solid #e0e3e7;
+}
+
+.entete-jour {
+  align-items: center;
+  border-left: 1px solid #e0e3e7;
+  display: flex;
+  font-size: 0.85rem;
+  font-weight: 500;
+  justify-content: center;
+  padding: 0 0.25rem;
+  text-align: center;
+
+  &.aujourdhui {
+    background: #e8f0fe;
+    color: #1e5aa8;
+  }
+}
+
+.heure {
+  color: #5f6368;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  padding-right: 0.4rem;
+  text-align: right;
+  transform: translateY(-0.5rem);
+}
+
+.cellule {
+  border-left: 1px solid #eef0f2;
+  border-top: 1px solid #eef0f2;
+}
+
+.bloc {
+  align-items: flex-start;
+  background: #e8f0fe;
+  border: 0;
+  border-left: 4px solid #1e5aa8;
+  border-radius: 0.4rem;
+  color: #1f2937;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  font-size: 0.75rem;
+  gap: 0.1rem;
+  margin: 1px 3px;
+  overflow: hidden;
+  padding: 0.2rem 0.4rem;
+  text-align: left;
+  z-index: 2;
+
+  &.statut-confirme {
+    background: #e6f4ea;
+    border-left-color: #137333;
+  }
+
+  &.statut-arrive {
+    background: #fff3e0;
+    border-left-color: #b06000;
+  }
+
+  &.selectionne {
+    outline: 2px solid #1e5aa8;
+    outline-offset: 1px;
+  }
+
+  .heure-bloc {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .patient {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .motif {
+    color: #4b5563;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.vide {
+  color: #5f6368;
+  font-style: italic;
+  margin: 0.5rem 0;
+}
+
+.panneau {
+  background: #fff;
+  border: 1px solid #e0e3e7;
+  border-radius: 0.75rem;
+  flex: 0 0 22rem;
+  padding: 1rem;
+
+  .panneau-entete {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+
+    h2 {
+      font: var(--mat-sys-title-medium);
+      margin: 0;
+    }
+  }
+
+  p {
+    margin: 0.35rem 0;
+  }
+
+  .telephone,
+  .plage {
+    color: #5f6368;
+    font-size: 0.9rem;
+  }
+
+  h3 {
+    font-size: 0.9rem;
+    margin: 1rem 0 0.25rem;
+  }
+
+  .motif-complet {
+    white-space: pre-wrap;
+  }
+}
+
+@media (max-width: 900px) {
+  .contenu {
+    flex-direction: column;
+  }
+
+  .grille {
+    width: 100%;
+  }
+
+  .panneau {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}

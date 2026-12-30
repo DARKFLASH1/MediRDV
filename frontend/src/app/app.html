@@ -8,6 +8,7 @@
       <a mat-button routerLink="/admin">Admin</a>
     }
     @if (auth.aLeRole('MEDECIN')) {
+      <a mat-button routerLink="/medecin/agenda">Mon agenda</a>
       <a mat-button routerLink="/disponibilites">Mes disponibilités</a>
     }
     @if (auth.aLeRole('PATIENT')) {

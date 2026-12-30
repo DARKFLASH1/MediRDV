@@ -1,0 +1,24 @@
+<mat-sidenav-container class="layout-personnel">
+  <mat-sidenav mode="side" opened class="navigation">
+    <div class="marque">MediRDV</div>
+    <nav aria-label="Navigation du personnel">
+      @for (entree of entrees(); track entree.lien) {
+        <a mat-button routerLink="{{ entree.lien }}" routerLinkActive="actif">{{
+          entree.libelle
+        }}</a>
+      }
+    </nav>
+    @if (auth.utilisateur(); as utilisateur) {
+      <div class="pied">
+        <p class="nom">{{ utilisateur.prenom }} {{ utilisateur.nom }}</p>
+        <p class="role">{{ roleLibelle() }}</p>
+        <button mat-stroked-button type="button" (click)="auth.deconnexion()">
+          Se déconnecter
+        </button>
+      </div>
+    }
+  </mat-sidenav>
+  <mat-sidenav-content class="contenu">
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>
