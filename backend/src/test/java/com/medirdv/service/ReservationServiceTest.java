@@ -8,12 +8,14 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.medirdv.config.CliniqueProperties;
 import com.medirdv.config.ReservationProperties;
 import com.medirdv.dto.CreerRendezVousRequest;
+import com.medirdv.dto.ReporterRendezVousRequest;
 import com.medirdv.entity.Disponibilite;
 import com.medirdv.entity.HistoriqueStatut;
 import com.medirdv.entity.Medecin;
@@ -411,5 +413,170 @@ class ReservationServiceTest {
 
 		verify(rendezVous, never()).save(any());
 		verifyNoInteractions(historique);
+	}
+
+	private void stubReportReussi(RendezVous ancien) {
+		given(rendezVous.findById(42L)).willReturn(Optional.of(ancien));
+		given(medecins.findById(MEDECIN_ID)).willReturn(Optional.of(medecin));
+		stubPlageLundiMatin();
+		given(rendezVous.existeChevauchementMedecin(eq(MEDECIN_ID), any(), any(), anyCollection()))
+				.willReturn(false);
+		given(rendezVous.existeChevauchementPatient(eq(PATIENT_ID), any(), any(), anyCollection()))
+				.willReturn(false);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = StatutRendezVous.class, names = {"RESERVE", "CONFIRME"})
+	void reporteUnRendezVousVersUnNouveauCreneauEtHistoriciseLesDeuxOperations(
+			StatutRendezVous statutInitial) {
+		// Ancien rendez-vous à 10:00Z (3 h après HORLOGE), nouveau créneau à
+		// 08:30Z (= 09:30 à Paris, aligné sur la plage 09:00-10:00 locale).
+		var ancien = rendezVous(statutInitial, "2027-01-04T10:00:00Z");
+		stubReportReussi(ancien);
+
+		var reponse = service.reporter(PATIENT_ID, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:30:00Z")));
+
+		assertThat(reponse.statut()).isEqualTo("RESERVE");
+		assertThat(reponse.debut()).isEqualTo("2027-01-04T08:30:00Z");
+		assertThat(reponse.fin()).isEqualTo("2027-01-04T09:00:00Z");
+		// Le motif de l'ancien rendez-vous est conservé.
+		assertThat(reponse.motif()).isEqualTo("Contrôle");
+
+		// RG-06 : l'ancien est annulé, le nouveau est créé (deux écritures).
+		var capteurRdv = ArgumentCaptor.forClass(RendezVous.class);
+		verify(rendezVous, times(2)).saveAndFlush(capteurRdv.capture());
+		var capturesRdv = capteurRdv.getAllValues();
+		assertThat(capturesRdv.get(0)).isSameAs(ancien);
+		assertThat(capturesRdv.get(0).getStatut()).isEqualTo(StatutRendezVous.ANNULE);
+		var nouveau = capturesRdv.get(1);
+		assertThat(nouveau.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		assertThat(nouveau.getDebut()).isEqualTo(Instant.parse("2027-01-04T08:30:00Z"));
+		assertThat(nouveau.getMotif()).isEqualTo("Contrôle");
+
+		// RG-16 : création du nouveau puis annulation de l'ancien, dans la
+		// même transaction.
+		var capteurHistorique = ArgumentCaptor.forClass(HistoriqueStatut.class);
+		verify(historique, times(2)).save(capteurHistorique.capture());
+		var lignes = capteurHistorique.getAllValues();
+		assertThat(lignes.get(0).getRendezVous()).isSameAs(nouveau);
+		assertThat(lignes.get(0).getAncienStatut()).isNull();
+		assertThat(lignes.get(0).getNouveauStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		assertThat(lignes.get(1).getRendezVous()).isSameAs(ancien);
+		assertThat(lignes.get(1).getAncienStatut()).isEqualTo(statutInitial);
+		assertThat(lignes.get(1).getNouveauStatut()).isEqualTo(StatutRendezVous.ANNULE);
+		assertThat(lignes.get(1).getAuteur()).isSameAs(patient.getUtilisateur());
+	}
+
+	@Test
+	void accepteUnReportAExactementDeuxHeuresDuDebut() {
+		// HORLOGE = 07:00Z ; ancien début à 09:00Z = exactement 2 h plus tard.
+		var ancien = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T09:00:00Z");
+		stubReportReussi(ancien);
+
+		var reponse = service.reporter(PATIENT_ID, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:30:00Z")));
+
+		assertThat(reponse.statut()).isEqualTo("RESERVE");
+		verify(historique, times(2)).save(any(HistoriqueStatut.class));
+	}
+
+	@Test
+	void refuseUnReportAMoinsDeDeuxHeuresDuDebut() {
+		// 08:59:59Z : une seconde de moins que les 2 h requises sur l'ancien.
+		var ancien = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T08:59:59Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(ancien));
+
+		assertThatThrownBy(() -> service.reporter(PATIENT_ID, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:30:00Z"))))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining("2 h")
+				.satisfies(e -> verifieRegle(e, "RG-02"));
+
+		assertThat(ancien.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		verify(rendezVous, never()).saveAndFlush(any());
+		verifyNoInteractions(historique, medecins, disponibilites);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = StatutRendezVous.class,
+			names = {"ARRIVE", "TERMINE", "ABSENT", "ANNULE"})
+	void refuseDeReporterUnRendezVousDepuisUnStatutNonReportable(StatutRendezVous statut) {
+		var ancien = rendezVous(statut, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(ancien));
+
+		assertThatThrownBy(() -> service.reporter(PATIENT_ID, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:30:00Z"))))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining(statut.name())
+				.satisfies(e -> verifieRegle(e, "RG-04"));
+
+		verify(rendezVous, never()).saveAndFlush(any());
+		verifyNoInteractions(historique);
+	}
+
+	@Test
+	void refuseDeReporterLeRendezVousDUnAutrePatient() {
+		var ancien = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(ancien));
+
+		assertThatThrownBy(() -> service.reporter(999L, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:30:00Z"))))
+				.isInstanceOf(RessourceIntrouvable.class)
+				.hasMessageContaining("Rendez-vous introuvable");
+
+		verify(rendezVous, never()).saveAndFlush(any());
+		verifyNoInteractions(medecins, disponibilites);
+		verifyNoInteractions(historique);
+	}
+
+	@Test
+	void refuseUnReportSurUnCreneauNonAligne() {
+		var ancien = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(ancien));
+		given(medecins.findById(MEDECIN_ID)).willReturn(Optional.of(medecin));
+		stubPlageLundiMatin();
+
+		// 08:15Z = 09:15 à Paris, non aligné sur le découpage de 30 min.
+		assertThatThrownBy(() -> service.reporter(PATIENT_ID, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:15:00Z"))))
+				.isInstanceOf(ExceptionMetier.class)
+				.satisfies(e -> verifieRegle(e, "RG-15"));
+
+		verifyNoInteractions(historique);
+	}
+
+	@Test
+	void refuseUnReportSurUnCreneauDejaPrisParLeMedecin() {
+		var ancien = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(ancien));
+		given(medecins.findById(MEDECIN_ID)).willReturn(Optional.of(medecin));
+		stubPlageLundiMatin();
+		given(rendezVous.existeChevauchementMedecin(eq(MEDECIN_ID), any(), any(), anyCollection()))
+				.willReturn(true);
+
+		assertThatThrownBy(() -> service.reporter(PATIENT_ID, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:30:00Z"))))
+				.isInstanceOf(ConflitRendezVous.class)
+				.hasMessageContaining("plus disponible")
+				.satisfies(e -> verifieRegle(e, "RG-01"));
+	}
+
+	@Test
+	void refuseUnReportQuiChevaucheUnAutreRendezVousDuPatient() {
+		var ancien = rendezVous(StatutRendezVous.RESERVE, "2027-01-04T10:00:00Z");
+		given(rendezVous.findById(42L)).willReturn(Optional.of(ancien));
+		given(medecins.findById(MEDECIN_ID)).willReturn(Optional.of(medecin));
+		stubPlageLundiMatin();
+		given(rendezVous.existeChevauchementMedecin(eq(MEDECIN_ID), any(), any(), anyCollection()))
+				.willReturn(false);
+		given(rendezVous.existeChevauchementPatient(eq(PATIENT_ID), any(), any(), anyCollection()))
+				.willReturn(true);
+
+		assertThatThrownBy(() -> service.reporter(PATIENT_ID, 42L,
+				new ReporterRendezVousRequest(MEDECIN_ID, Instant.parse("2027-01-04T08:30:00Z"))))
+				.isInstanceOf(ConflitRendezVous.class)
+				.hasMessageContaining("déjà un rendez-vous")
+				.satisfies(e -> verifieRegle(e, "RG-03"));
 	}
 }

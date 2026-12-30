@@ -67,4 +67,19 @@ describe('RendezVousService', () => {
 
     expect(resultat?.statut).toBe('ANNULE');
   });
+
+  it('reporte un rendez-vous par un POST sur /report avec le nouveau créneau (P6)', () => {
+    let resultat: RendezVous | undefined;
+    service
+      .reporter(99, { medecinId: 10, debut: '2027-01-05T08:00:00Z' })
+      .subscribe((rdv) => (resultat = rdv));
+
+    const requete = httpTesting.expectOne('/api/rendez-vous/99/report');
+    expect(requete.request.method).toBe('POST');
+    expect(requete.request.body).toEqual({ medecinId: 10, debut: '2027-01-05T08:00:00Z' });
+    requete.flush({ ...RDV, id: 100, debut: '2027-01-05T08:00:00Z', fin: '2027-01-05T08:30:00Z' });
+
+    expect(resultat?.id).toBe(100);
+    expect(resultat?.debut).toBe('2027-01-05T08:00:00Z');
+  });
 });

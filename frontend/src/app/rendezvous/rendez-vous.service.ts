@@ -12,6 +12,14 @@ export interface CreerRendezVous {
   motif: string;
 }
 
+/** Demande de report d'un rendez-vous (P6) — miroir de ReporterRendezVousRequest. */
+export interface ReporterRendezVous {
+  /** Médecin du nouveau créneau (le même ou un autre). */
+  medecinId: number;
+  /** Début du nouveau créneau, instant UTC ISO-8601. */
+  debut: string;
+}
+
 /** Rendez-vous renvoyé par l'API — miroir de RendezVousResponse (P4, P7). */
 export interface RendezVous {
   id: number;
@@ -30,11 +38,12 @@ export interface RendezVous {
 }
 
 /**
- * Réservation et annulation des rendez-vous du patient (P4, P5, sprint S4).
- * L'identité du patient vient du jeton JWT (intercepteur), jamais du corps de
- * la requête (RG-12). Le serveur valide le créneau (RG-15), le motif (RG-14),
- * les chevauchements (RG-01, RG-03), le délai d'annulation (RG-02) et les
- * transitions de statut (RG-04).
+ * Réservation, annulation et report des rendez-vous du patient (P4, P5, P6,
+ * sprint S4). L'identité du patient vient du jeton JWT (intercepteur), jamais
+ * du corps de la requête (RG-12). Le serveur valide le créneau (RG-15), le
+ * motif (RG-14), les chevauchements (RG-01, RG-03), le délai d'annulation ou
+ * de report (RG-02), les transitions de statut (RG-04) et l'atomicité du
+ * report (RG-06).
  */
 @Injectable({ providedIn: 'root' })
 export class RendezVousService {
@@ -51,5 +60,14 @@ export class RendezVousService {
    */
   annuler(id: number): Observable<RendezVous> {
     return this.http.delete<RendezVous>(`/api/rendez-vous/${id}`);
+  }
+
+  /**
+   * Reporte un rendez-vous sur un nouveau créneau (P6) : l'ancien est annulé
+   * et le nouveau créé dans une seule transaction avec le même motif (RG-06).
+   * Le résultat renvoyé est le nouveau rendez-vous, au statut RESERVE.
+   */
+  reporter(id: number, demande: ReporterRendezVous): Observable<RendezVous> {
+    return this.http.post<RendezVous>(`/api/rendez-vous/${id}/report`, demande);
   }
 }

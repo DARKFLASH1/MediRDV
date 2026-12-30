@@ -4,9 +4,11 @@ import com.medirdv.config.CliniqueProperties;
 import com.medirdv.config.ReservationProperties;
 import com.medirdv.dto.CreerRendezVousRequest;
 import com.medirdv.dto.RendezVousResponse;
+import com.medirdv.dto.ReporterRendezVousRequest;
 import com.medirdv.entity.Disponibilite;
 import com.medirdv.entity.HistoriqueStatut;
 import com.medirdv.entity.Medecin;
+import com.medirdv.entity.Patient;
 import com.medirdv.entity.RendezVous;
 import com.medirdv.entity.StatutRendezVous;
 import com.medirdv.exception.ConflitRendezVous;
@@ -27,8 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Réservation et annulation d'un rendez-vous par un patient (P4 et P5, sprint
- * S4).
+ * Réservation, annulation et report d'un rendez-vous par un patient (P4, P5
+ * et P6, sprint S4).
  *
  * Règles couvertes à la réservation :
  * - RG-18 / RG-17 : un médecin désactivé ne peut pas être réservé ;
@@ -48,6 +50,15 @@ import org.springframework.transaction.annotation.Transactional;
  * - RG-02 : le rendez-vous doit commencer dans au moins 2 h (exactement 2 h
  *   est accepté) ;
  * - RG-16 : le changement est historisé.
+ *
+ * Règles couvertes au report (RG-06) :
+ * - RG-12 : un patient ne reporte que ses propres rendez-vous ;
+ * - RG-04 / RG-02 : l'ancien rendez-vous doit être RESERVE ou CONFIRME et
+ *   commencer dans au moins 2 h ;
+ * - annulation de l'ancien et création du nouveau dans une seule transaction :
+ *   le nouveau est validé comme une réservation (RG-15, RG-01, RG-03, RG-18)
+ *   et, s'il est refusé, la transaction est annulée — l'ancien reste inchangé ;
+ * - RG-16 : l'annulation de l'ancien et la création du nouveau sont tracées.
  *
  * Les chevauchements sont vérifiés par l'application pour produire un message
  * clair, mais la garantie en concurrence reste assurée par les contraintes
@@ -98,7 +109,91 @@ public class ReservationService {
 					"Le motif de consultation est obligatoire (255 caractères max)");
 		}
 
-		var medecin = medecins.findById(demande.medecinId())
+		var medecin = chargerMedecinActif(demande.medecinId());
+		var patient = patients.findById(patientId)
+				.orElseThrow(() -> new ExceptionMetier("RG-12",
+						"Seul un patient peut réserver un rendez-vous"));
+		return enregistrerReservation(medecin, patient, demande.debut(), motif);
+	}
+
+	/**
+	 * Annule un rendez-vous du patient connecté (P5, sprint S4).
+	 *
+	 * Un rendez-vous appartenant à un autre patient est traité comme
+	 * introuvable (RG-12, 404) pour ne pas révéler son existence. Le statut
+	 * passe à ANNULE — le créneau redevient libre (RG-05) — et le changement
+	 * est historisé (RG-16).
+	 *
+	 * @param patientId      Identifiant du patient connecté (vient du jeton).
+	 * @param rendezVousId   Rendez-vous à annuler.
+	 */
+	@Transactional
+	public RendezVousResponse annuler(Long patientId, Long rendezVousId) {
+		var rdv = chargerRendezVousDuPatient(patientId, rendezVousId);
+		verifierModifiable(rdv, "annulé", "Annulation");
+
+		// RG-04 : seuls RESERVE et CONFIRME peuvent être annulés ; ANNULE,
+		// ARRIVE, TERMINE et ABSENT sont refusés (vérifié avant RG-02 pour
+		// qu'un rendez-vous déjà clos ne soit pas masqué par la règle des 2 h).
+		// RG-02 : début − maintenant ≥ 2 h ; à exactement 2 h, accepté.
+		StatutRendezVous ancienStatut = rdv.getStatut();
+		rdv.changerStatut(StatutRendezVous.ANNULE);
+		rendezVous.save(rdv);
+		// RG-16 : l'annulation est historisée avec le patient comme auteur.
+		historique.save(new HistoriqueStatut(rdv, ancienStatut, StatutRendezVous.ANNULE,
+				rdv.getPatient().getUtilisateur()));
+		return RendezVousResponse.depuis(rdv);
+	}
+
+	/**
+	 * Reporte un rendez-vous du patient connecté sur un nouveau créneau (P6,
+	 * sprint S4, RG-06).
+	 *
+	 * L'ancien rendez-vous passe à ANNULE et le nouveau est créé au statut
+	 * RESERVE avec le motif d'origine, dans une seule transaction. L'ancien
+	 * est annulé et vidé en base avant de valider le nouveau : son propre
+	 * créneau ne compte donc pas comme un chevauchement, même en cas de
+	 * changement de médecin. Si le nouveau créneau est refusé (invalide,
+	 * pris, chevauchement avec un autre rendez-vous du patient, médecin
+	 * désactivé), l'exception annule la transaction et l'ancien rendez-vous
+	 * reste inchangé.
+	 *
+	 * @param patientId    Identifiant du patient connecté (vient du jeton).
+	 * @param rendezVousId Ancien rendez-vous à reporter.
+	 * @param demande      Nouveau médecin et début du nouveau créneau.
+	 */
+	@Transactional
+	public RendezVousResponse reporter(Long patientId, Long rendezVousId,
+			ReporterRendezVousRequest demande) {
+		var ancien = chargerRendezVousDuPatient(patientId, rendezVousId);
+		verifierModifiable(ancien, "reporté", "Report");
+
+		// RG-04 / RG-02 vérifiés sur l'ancien rendez-vous : il doit être
+		// RESERVE ou CONFIRME et commencer dans au moins 2 h (exactement 2 h
+		// accepté).
+		StatutRendezVous ancienStatut = ancien.getStatut();
+		ancien.changerStatut(StatutRendezVous.ANNULE);
+		// Flush pour que la contrainte d'exclusion et les contrôles de
+		// chevauchement ne voient plus l'ancien créneau occupé.
+		rendezVous.saveAndFlush(ancien);
+
+		var medecin = chargerMedecinActif(demande.medecinId());
+		var patient = ancien.getPatient();
+		// Le motif d'origine est conservé ; le nouveau est créé au statut
+		// RESERVE et validé comme une réservation complète (RG-15, RG-01,
+		// RG-03, RG-16). Toute exception ici annule la transaction, y compris
+		// l'annulation de l'ancien rendez-vous.
+		var reponse = enregistrerReservation(medecin, patient, demande.debut(),
+				ancien.getMotif());
+		// RG-16 : l'annulation de l'ancien est historisée avec le patient
+		// comme auteur (seulement une fois le nouveau créneau validé).
+		historique.save(new HistoriqueStatut(ancien, ancienStatut,
+				StatutRendezVous.ANNULE, patient.getUtilisateur()));
+		return reponse;
+	}
+
+	private Medecin chargerMedecinActif(Long medecinId) {
+		var medecin = medecins.findById(medecinId)
 				.orElseThrow(() -> new RessourceIntrouvable("Médecin introuvable"));
 		if (!medecin.getUtilisateur().isActif()) {
 			// RG-18 : un médecin désactivé n'apparaît plus dans la recherche
@@ -106,12 +201,47 @@ public class ReservationService {
 			throw new ExceptionMetier("RG-18",
 					"Ce médecin n'accepte pas de réservation : choisissez un autre médecin");
 		}
+		return medecin;
+	}
 
-		var patient = patients.findById(patientId)
-				.orElseThrow(() -> new ExceptionMetier("RG-12",
-						"Seul un patient peut réserver un rendez-vous"));
+	/** RG-12 : un rendez-vous d'un autre patient est traité comme introuvable. */
+	private RendezVous chargerRendezVousDuPatient(Long patientId, Long rendezVousId) {
+		return rendezVous.findById(rendezVousId)
+				.filter(existant -> existant.getPatient().getUtilisateurId()
+						.equals(patientId))
+				.orElseThrow(() -> new RessourceIntrouvable("Rendez-vous introuvable"));
+	}
 
-		Instant debut = demande.debut();
+	/**
+	 * Contrôles communs à l'annulation et au report : statut RESERVE ou
+	 * CONFIRME (RG-04, avant le délai), puis début à au moins 2 h (RG-02,
+	 * exactement 2 h accepté).
+	 */
+	private void verifierModifiable(RendezVous rdv, String participePasse,
+			String operation) {
+		StatutRendezVous statut = rdv.getStatut();
+		if (statut != StatutRendezVous.RESERVE && statut != StatutRendezVous.CONFIRME) {
+			throw new ExceptionMetier("RG-04",
+					"Seul un rendez-vous RESERVE ou CONFIRME peut être " + participePasse
+							+ " (statut actuel : " + statut + ")");
+		}
+		Instant maintenant = Instant.now(horloge);
+		Instant limite = rdv.getDebut().minus(delaiAnnulationHeures, ChronoUnit.HOURS);
+		if (maintenant.isAfter(limite)) {
+			throw new ExceptionMetier("RG-02",
+					operation + " impossible : un rendez-vous ne peut être " + participePasse
+							+ " que jusqu'à " + delaiAnnulationHeures
+							+ " h avant son début");
+		}
+	}
+
+	/**
+	 * Valide et enregistre un nouveau rendez-vous RESERVE, avec sa ligne de
+	 * création dans l'historique (RG-16). Utilisé par la réservation (P4) et
+	 * le report (P6).
+	 */
+	private RendezVousResponse enregistrerReservation(Medecin medecin, Patient patient,
+			Instant debut, String motif) {
 		Instant maintenant = Instant.now(horloge);
 		if (!debut.isAfter(maintenant)) {
 			throw new ExceptionMetier("RG-15", "Ce créneau est déjà passé");
@@ -136,7 +266,8 @@ public class ReservationService {
 			throw new ConflitRendezVous("RG-01",
 					"Ce créneau n'est plus disponible : choisissez-en un autre");
 		}
-		if (rendezVous.existeChevauchementPatient(patientId, debut, fin, actifs)) {
+		if (rendezVous.existeChevauchementPatient(patient.getUtilisateurId(), debut, fin,
+				actifs)) {
 			throw new ConflitRendezVous("RG-03",
 					"Vous avez déjà un rendez-vous sur ce créneau : choisissez-en un autre");
 		}
@@ -147,54 +278,7 @@ public class ReservationService {
 		// RG-16 : la création est la première ligne de l'historique.
 		historique.save(new HistoriqueStatut(nouveau, null, StatutRendezVous.RESERVE,
 				patient.getUtilisateur()));
-
 		return RendezVousResponse.depuis(nouveau);
-	}
-
-	/**
-	 * Annule un rendez-vous du patient connecté (P5, sprint S4).
-	 *
-	 * Un rendez-vous appartenant à un autre patient est traité comme
-	 * introuvable (RG-12, 404) pour ne pas révéler son existence. Le statut
-	 * passe à ANNULE — le créneau redevient libre (RG-05) — et le changement
-	 * est historisé (RG-16).
-	 *
-	 * @param patientId      Identifiant du patient connecté (vient du jeton).
-	 * @param rendezVousId   Rendez-vous à annuler.
-	 */
-	@Transactional
-	public RendezVousResponse annuler(Long patientId, Long rendezVousId) {
-		var rdv = rendezVous.findById(rendezVousId)
-				.filter(existant -> existant.getPatient().getUtilisateurId()
-						.equals(patientId))
-				.orElseThrow(() -> new RessourceIntrouvable("Rendez-vous introuvable"));
-
-		// RG-04 : seuls RESERVE et CONFIRME peuvent être annulés ; ANNULE,
-		// ARRIVE, TERMINE et ABSENT sont refusés (vérifié avant RG-02 pour
-		// qu'un rendez-vous déjà clos ne soit pas masqué par la règle des 2 h).
-		StatutRendezVous ancienStatut = rdv.getStatut();
-		if (ancienStatut != StatutRendezVous.RESERVE
-				&& ancienStatut != StatutRendezVous.CONFIRME) {
-			throw new ExceptionMetier("RG-04",
-					"Seul un rendez-vous RESERVE ou CONFIRME peut être annulé (statut actuel : "
-							+ ancienStatut + ")");
-		}
-
-		// RG-02 : début − maintenant ≥ 2 h ; à exactement 2 h, accepté.
-		Instant maintenant = Instant.now(horloge);
-		Instant limite = rdv.getDebut().minus(delaiAnnulationHeures, ChronoUnit.HOURS);
-		if (maintenant.isAfter(limite)) {
-			throw new ExceptionMetier("RG-02",
-					"Annulation impossible : un rendez-vous ne peut être annulé que jusqu'à "
-							+ delaiAnnulationHeures + " h avant son début");
-		}
-
-		rdv.changerStatut(StatutRendezVous.ANNULE);
-		rendezVous.save(rdv);
-		// RG-16 : l'annulation est historisée avec le patient comme auteur.
-		historique.save(new HistoriqueStatut(rdv, ancienStatut, StatutRendezVous.ANNULE,
-				rdv.getPatient().getUtilisateur()));
-		return RendezVousResponse.depuis(rdv);
 	}
 
 	/**
