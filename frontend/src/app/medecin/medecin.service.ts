@@ -1,6 +1,14 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+
+/** Filtres optionnels de la recherche de médecin (P2). */
+export interface FiltresMedecins {
+  /** Nom exact de la spécialité (liste déroulante). */
+  specialite?: string;
+  /** Partie du nom ou du prénom, sans tenir compte de la casse ni des accents. */
+  nom?: string;
+}
 
 /** Fiche courte d'un médecin (P3) — miroir de MedecinResumeResponse. */
 export interface MedecinResume {
@@ -47,9 +55,20 @@ export interface CreneauxMedecin {
 export class MedecinService {
   private readonly http = inject(HttpClient);
 
-  /** Liste des médecins (nom, prénom, spécialité) — sans donnée de compte. */
-  lister(): Observable<MedecinResume[]> {
-    return this.http.get<MedecinResume[]>('/api/medecins');
+  /**
+   * Liste ou recherche des médecins actifs (P2, RG-17) — sans donnée de
+   * compte. Les filtres vides ne sont pas envoyés : la requête est alors le
+   * catalogue complet `/api/medecins`.
+   */
+  lister(filtres?: FiltresMedecins): Observable<MedecinResume[]> {
+    let params = new HttpParams();
+    if (filtres?.specialite) {
+      params = params.set('specialite', filtres.specialite);
+    }
+    if (filtres?.nom) {
+      params = params.set('nom', filtres.nom);
+    }
+    return this.http.get<MedecinResume[]>('/api/medecins', { params });
   }
 
   /** Profil + créneaux libres à venir, regroupés par jour local. */

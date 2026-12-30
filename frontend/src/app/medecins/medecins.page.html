@@ -2,12 +2,35 @@
   <mat-card-header>
     <mat-card-title>Trouver un médecin</mat-card-title>
     <mat-card-subtitle
-      >Ouvrez un profil pour voir ses créneaux libres à venir (RG-05)</mat-card-subtitle
+      >Recherchez par spécialité ou par nom, puis ouvrez un profil pour voir ses créneaux libres à
+      venir (RG-05)</mat-card-subtitle
     >
   </mat-card-header>
   <mat-card-content>
+    <form [formGroup]="filtres" (ngSubmit)="rechercher()" class="filtres">
+      <mat-form-field appearance="outline">
+        <mat-label>Nom du médecin</mat-label>
+        <input matInput formControlName="nom" placeholder="ex. Lefèvre" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Spécialité</mat-label>
+        <mat-select formControlName="specialite">
+          <mat-option value="">Toutes</mat-option>
+          @for (specialite of specialites(); track specialite) {
+            <mat-option [value]="specialite">{{ specialite }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <button mat-flat-button color="primary" type="submit">Rechercher</button>
+      <button mat-button type="button" (click)="effacerFiltres()">Effacer</button>
+    </form>
+
     @if (erreur(); as message) {
       <p class="erreur" role="alert">{{ message }}</p>
+    } @else if (liste().length === 0 && rechercheLancee()) {
+      <p class="vide">Aucun résultat : aucun médecin ne correspond à votre recherche.</p>
     } @else if (liste().length === 0) {
       <p class="vide">Aucun médecin n'est encore inscrit à la clinique.</p>
     } @else {

@@ -57,7 +57,7 @@ class MedecinControllerTest {
 
 	@Test
 	void unPatientListeLesMedecins() throws Exception {
-		given(profilMedecinService.listerMedecins())
+		given(profilMedecinService.listerMedecins(null, null))
 				.willReturn(List.of(new MedecinResumeResponse(10L, "Benali", "Karim",
 						"Cardiologie")));
 
@@ -69,6 +69,21 @@ class MedecinControllerTest {
 				.andExpect(jsonPath("$[0].specialite").value("Cardiologie"))
 				// RG-12 : ni email ni autre donnée du compte dans le catalogue.
 				.andExpect(jsonPath("$[0].email").doesNotExist());
+	}
+
+	@Test
+	void unPatientRechercheParSpecialiteEtParNom() throws Exception {
+		given(profilMedecinService.listerMedecins("Cardiologie", "ben"))
+				.willReturn(List.of(new MedecinResumeResponse(10L, "Benali", "Karim",
+						"Cardiologie")));
+
+		mockMvc.perform(get("/api/medecins")
+						.param("specialite", "Cardiologie")
+						.param("nom", "ben")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].nom").value("Benali"));
 	}
 
 	@Test

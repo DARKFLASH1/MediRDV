@@ -11,6 +11,7 @@ import com.medirdv.entity.Medecin;
 import com.medirdv.exception.RessourceIntrouvable;
 import com.medirdv.repository.DisponibiliteRepository;
 import com.medirdv.repository.MedecinRepository;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,12 +22,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consultation du catalogue et des créneaux libres (P3, sprint S3).
+ * Consultation du catalogue et des créneaux libres (P3, sprint S3 ; recherche
+ * P2, sprint S4).
  *
  * Les créneaux sont <strong>calculés à la volée</strong> à partir des
  * disponibilités hebdomadaires du médecin et de sa durée de consultation :
@@ -43,7 +46,10 @@ import org.springframework.transaction.annotation.Transactional;
  *   conversion se fait à la volée, heure d'été comprise) ;
  * - RG-12 : n'importe quel compte connecté peut consulter (le serveur exige
  *   une authentification sur {@code /api/medecins}) ; un médecin inconnu
- *   répond 404, sans distinction avec un médecin absent du catalogue.
+ *   répond 404, sans distinction avec un médecin absent du catalogue ;
+ * - P2 (RG-17) : la recherche filtre par spécialité et/ou par une partie du
+ *   nom sans tenir compte de la casse ni des accents, et n'affiche jamais un
+ *   médecin désactivé.
  */
 @Service
 public class ProfilMedecinService {
@@ -68,10 +74,44 @@ public class ProfilMedecinService {
 		this.horloge = horloge;
 	}
 
-	/** Catalogue des médecins, pour ouvrir un profil (P3). */
+	/**
+	 * Catalogue des médecins actifs (P2, P3), filtré par spécialité exacte et
+	 * par une partie du nom (prénom compris), sans tenir compte de la casse ni
+	 * des accents. Des deux filtres absents ou vides, la liste est complète.
+	 *
+	 * @param specialite Nom de la spécialité, ou {@code null}/vide = toutes.
+	 * @param nom        Partie du nom ou du prénom, ou {@code null}/vide = tous.
+	 */
 	@Transactional(readOnly = true)
-	public List<MedecinResumeResponse> listerMedecins() {
-		return medecins.listerAvecCompte().stream().map(MedecinResumeResponse::depuis).toList();
+	public List<MedecinResumeResponse> listerMedecins(String specialite, String nom) {
+		String specialiteRecherchee = normaliser(specialite);
+		String nomRecherche = normaliser(nom);
+		return medecins.listerActifsAvecCompte().stream()
+				.filter(medecin -> medecin.getUtilisateur().isActif())
+				.filter(medecin -> specialiteRecherchee.isEmpty()
+						|| normaliser(medecin.getSpecialite().getNom())
+								.equals(specialiteRecherchee))
+				.filter(medecin -> nomRecherche.isEmpty()
+						|| nomComplet(medecin).contains(nomRecherche))
+				.map(MedecinResumeResponse::depuis)
+				.toList();
+	}
+
+	/** Forme comparable d'un texte : sans accents, sans casse, sans espaces autour. */
+	private static String normaliser(String texte) {
+		if (texte == null) {
+			return "";
+		}
+		return Normalizer.normalize(texte, Normalizer.Form.NFD)
+				.replaceAll("\\p{M}+", "")
+				.toLowerCase(Locale.ROOT)
+				.trim();
+	}
+
+	/** Prénom puis nom : « karim benali » comme « benali » retrouvent le médecin. */
+	private static String nomComplet(Medecin medecin) {
+		var compte = medecin.getUtilisateur();
+		return normaliser(compte.getPrenom() + " " + compte.getNom());
 	}
 
 	/** Profil du médecin et ses créneaux libres à venir, regroupés par jour. */
@@ -80,6 +120,11 @@ public class ProfilMedecinService {
 		var medecin = medecins.findById(medecinId)
 				.orElseThrow(() -> new RessourceIntrouvable("Médecin introuvable"));
 		var compte = medecin.getUtilisateur();
+		// RG-17 : un médecin désactivé n'est plus proposé aux patients, même
+		// par un lien direct vers son profil.
+		if (!compte.isActif()) {
+			throw new RessourceIntrouvable("Médecin introuvable");
+		}
 		var plages = disponibilites.findByMedecinIdOrderByJourSemaineAscHeureDebutAsc(medecinId);
 
 		Instant maintenant = Instant.now(horloge);
