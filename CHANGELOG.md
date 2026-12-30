@@ -3,6 +3,37 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 versioning au format [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.0] - 2026-12-30
+
+### Ajouté
+
+- **S4 — Réservation** :
+  - recherche des médecins par spécialité et par nom, sans tenir compte de
+    la casse ni des accents, médecins désactivés exclus (P2, RG-17, issue
+    #14) ;
+  - réservation d'un créneau par le patient (`POST /api/rendez-vous`, P4) :
+    créneau futur, dans une disponibilité et aligné sur le découpage du
+    médecin, motif obligatoire (RG-14, RG-15), anti-chevauchement médecin et
+    patient garanti par les contraintes d'exclusion PostgreSQL (RG-01,
+    RG-03, ADR 0001), création historisée (RG-16), migration Flyway V5
+    (issue #15) ;
+  - annulation d'un rendez-vous par le patient (`DELETE /api/rendez-vous/{id}`,
+    P5) : statut ANNULE, créneau libéré (RG-05), refus à moins de 2 h du
+    début (RG-02), transitions limitées à RESERVE/CONFIRME (RG-04),
+    historique (RG-16) et rendez-vous d'autrui introuvable (RG-12) ;
+    délai configurable via `MEDIRDV_DELAI_ANNULATION_HEURES` (issue #16) ;
+  - report atomique d'un rendez-vous (`POST /api/rendez-vous/{id}/report`,
+    P6, RG-06) : annulation de l'ancien et création du nouveau au statut
+    RESERVE avec le même motif dans une seule transaction, ancien inchangé
+    en cas d'échec, historique des deux opérations (issue #17) ;
+  - consultation de ses rendez-vous (`GET /api/rendez-vous` et
+    `GET /api/rendez-vous/{id}`, P7) : sections à venir et passés triées,
+    fuseau de la clinique renvoyé pour l'affichage en heure locale (RG-13),
+    cloisonnement entre patients (RG-12) ; page Angular `/mes-rendez-vous`
+    avec onglets, boutons Annuler/Reporter désactivés à moins de 2 h du
+    début, dialogue de confirmation d'annulation et dialogue de report
+    (issue #18).
+
 ## [0.3.0] - 2026-12-30
 
 ### Ajouté
