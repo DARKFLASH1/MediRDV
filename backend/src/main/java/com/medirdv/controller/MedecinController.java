@@ -4,16 +4,18 @@ import com.medirdv.dto.CreneauxMedecinResponse;
 import com.medirdv.dto.MedecinResumeResponse;
 import com.medirdv.service.ProfilMedecinService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Catalogue et créneaux libres des médecins (P3, sprint S3), destinés au
- * patient qui veut choisir un horaire.
+ * Catalogue et créneaux libres des médecins (P3, sprint S3 ; recherche P2,
+ * sprint S4), destinés au patient qui veut choisir un horaire.
  *
  * Aucune règle de rôle particulière : la chaîne de sécurité exige déjà une
  * authentification sur toutes les routes non listées (RG-12) — le serveur
@@ -35,11 +37,17 @@ public class MedecinController {
 	}
 
 	@GetMapping
-	@Operation(summary = "Lister les médecins",
-			description = "Nom, prénom et spécialité — pour ouvrir un profil. "
-					+ "Les données du compte (email) ne sont jamais renvoyées (RG-12).")
-	public List<MedecinResumeResponse> lister() {
-		return profilMedecinService.listerMedecins();
+	@Operation(summary = "Lister ou rechercher les médecins",
+			description = "Nom, prénom et spécialité — pour ouvrir un profil. Filtre optionnel "
+					+ "par spécialité exacte et par partie du nom (sans casse ni accents). "
+					+ "Seuls les médecins actifs figurent (RG-17) ; les données du compte "
+					+ "(email) ne sont jamais renvoyées (RG-12).")
+	public List<MedecinResumeResponse> lister(
+			@Parameter(description = "Nom exact de la spécialité, ex. Cardiologie")
+			@RequestParam(required = false) String specialite,
+			@Parameter(description = "Partie du nom ou du prénom, sans casse ni accents")
+			@RequestParam(required = false) String nom) {
+		return profilMedecinService.listerMedecins(specialite, nom);
 	}
 
 	@GetMapping("/{id}/creneaux")

@@ -73,9 +73,14 @@ class ProfilMedecinServiceTest {
 	}
 
 	private static Medecin medecin(long id, int dureeConsultation) {
-		var compte = new Utilisateur("karim@example.fr", "$2a$hash", "Benali", "Karim",
-				RoleUtilisateur.MEDECIN, true, false);
-		var medecin = new Medecin(compte, new Specialite("Cardiologie"), dureeConsultation);
+		return medecin(id, "Benali", "Karim", "Cardiologie", dureeConsultation, true);
+	}
+
+	private static Medecin medecin(long id, String nom, String prenom, String specialite,
+			int dureeConsultation, boolean actif) {
+		var compte = new Utilisateur("medecin" + id + "@example.fr", "$2a$hash", nom, prenom,
+				RoleUtilisateur.MEDECIN, actif, false);
+		var medecin = new Medecin(compte, new Specialite(specialite), dureeConsultation);
 		ReflectionTestUtils.setField(medecin, "id", id);
 		return medecin;
 	}
@@ -249,13 +254,72 @@ class ProfilMedecinServiceTest {
 
 	@Test
 	void listeLesMedecinsPourOuvrirUnProfil() {
-		given(medecins.listerAvecCompte()).willReturn(List.of(medecin(10L, 30)));
+		given(medecins.listerActifsAvecCompte()).willReturn(List.of(medecin(10L, 30)));
 
-		var liste = service.listerMedecins();
+		var liste = service.listerMedecins(null, null);
 
 		// La fiche courte ne contient ni email ni mot de passe : ni l'un ni
 		// l'autre n'existe d'ailleurs dans le DTO (RG-12).
 		assertThat(liste).containsExactly(new MedecinResumeResponse(10L, "Benali", "Karim",
 				"Cardiologie"));
+	}
+
+	@Test
+	void rechercheParSpecialiteSansCasse() {
+		var cardiologue = medecin(10L, 30);
+		var pediatricien = medecin(11L, "Lefèvre", "Élodie", "Pédiatrie", 30, true);
+		given(medecins.listerActifsAvecCompte()).willReturn(List.of(cardiologue, pediatricien));
+
+		var liste = service.listerMedecins("PEDIATRIE", null);
+
+		assertThat(liste).containsExactly(new MedecinResumeResponse(11L, "Lefèvre", "Élodie",
+				"Pédiatrie"));
+	}
+
+	@Test
+	void rechercheParNomSansCasseNiAccents() {
+		var cardiologue = medecin(10L, 30);
+		var pediatricien = medecin(11L, "Lefèvre", "Élodie", "Pédiatrie", 30, true);
+		given(medecins.listerActifsAvecCompte()).willReturn(List.of(cardiologue, pediatricien));
+
+		// P2 : « lefevre » retrouve « Lefèvre », et une partie du prénom suffit.
+		assertThat(service.listerMedecins(null, "lefevre"))
+				.extracting(MedecinResumeResponse::id).containsExactly(11L);
+		assertThat(service.listerMedecins(null, "elodie"))
+				.extracting(MedecinResumeResponse::id).containsExactly(11L);
+		// Les deux filtres se cumulent.
+		assertThat(service.listerMedecins("Pediatrie", "LEFEVRE"))
+				.extracting(MedecinResumeResponse::id).containsExactly(11L);
+	}
+
+	@Test
+	void unMedecinDesactiveNapparaitPasDansLaRecherche() {
+		var actif = medecin(10L, 30);
+		var desactive = medecin(11L, "Lefèvre", "Élodie", "Pédiatrie", 30, false);
+		given(medecins.listerActifsAvecCompte()).willReturn(List.of(actif, desactive));
+
+		assertThat(service.listerMedecins(null, null))
+				.extracting(MedecinResumeResponse::id).containsExactly(10L);
+		// Même en cherchant son nom (RG-17).
+		assertThat(service.listerMedecins(null, "lefevre")).isEmpty();
+	}
+
+	@Test
+	void rechercheSansCorrespondanceRenvoieUneListeVide() {
+		given(medecins.listerActifsAvecCompte()).willReturn(List.of(medecin(10L, 30)));
+
+		assertThat(service.listerMedecins("Cardiologie", "inconnu")).isEmpty();
+	}
+
+	@Test
+	void unMedecinDesactiveNapasDeCreneauxConsultables() {
+		given(medecins.findById(11L)).willReturn(Optional.of(
+				medecin(11L, "Lefèvre", "Élodie", "Pédiatrie", 30, false)));
+
+		// RG-17 : le profil d'un médecin désactivé est introuvable comme un
+		// identifiant inexistant.
+		assertThatThrownBy(() -> service.creneaux(11L))
+				.isInstanceOf(RessourceIntrouvable.class)
+				.hasMessageContaining("Médecin introuvable");
 	}
 }

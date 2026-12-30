@@ -27,6 +27,30 @@ describe('MedecinService', () => {
     requete.flush([{ id: 10, nom: 'Benali', prenom: 'Karim', specialite: 'Cardiologie' }]);
   });
 
+  it('transmet les filtres de recherche en paramètres (P2)', () => {
+    service.lister({ specialite: 'Cardiologie', nom: 'ben' }).subscribe((liste) => {
+      expect(liste).toHaveLength(1);
+    });
+
+    const requete = httpTesting.expectOne(
+      (r) =>
+        r.url === '/api/medecins' &&
+        r.params.get('specialite') === 'Cardiologie' &&
+        r.params.get('nom') === 'ben',
+    );
+    expect(requete.request.method).toBe('GET');
+    requete.flush([{ id: 10, nom: 'Benali', prenom: 'Karim', specialite: 'Cardiologie' }]);
+  });
+
+  it('n’envoie pas de paramètre vide pour un filtre non renseigné (P2)', () => {
+    service.lister({ specialite: undefined, nom: 'ben' }).subscribe();
+
+    const requete = httpTesting.expectOne((r) => r.url === '/api/medecins');
+    expect(requete.request.params.has('specialite')).toBe(false);
+    expect(requete.request.params.get('nom')).toBe('ben');
+    requete.flush([]);
+  });
+
   it('consulte les créneaux libres dun médecin', () => {
     service.creneaux(10).subscribe((profil) => expect(profil.jours).toHaveLength(1));
 
