@@ -11,11 +11,10 @@ import java.util.List;
  * (RESERVE, CONFIRME, ARRIVE) : un rendez-vous annulé ne figure pas, le
  * créneau réapparaît donc (critère d'acceptation de P3).
  *
- * En S3 aucun rendez-vous n'existe encore — la table {@code rendez_vous}
- * arrive en S4 (issue #15) : l'implémentation est {@link AucunRendezVous},
- * qui ne renvoie rien parce qu'il n'y a rien à retirer. Le filtrage lui-même
- * est testé en unitaire dans {@link ProfilMedecinServiceTest} ; l'implémentation
- * réelle sera testée en intégration avec S4 (ADR 0005).
+ * L'implémentation réelle est {@link RendezVousActifsJpa} (issue #15, S4) :
+ * elle interroge la table {@code rendez_vous} sur les seuls statuts actifs.
+ * Le filtrage est couvert en unitaire dans {@link ProfilMedecinServiceTest}
+ * et en intégration avec la réservation (ADR 0005).
  */
 public interface RendezVousActifs {
 

@@ -45,6 +45,13 @@ public class ApiExceptionHandler {
 				.body(ErreurDto.simple(e.getMessage()));
 	}
 
+	/** Conflit de réservation (RG-01 ou RG-03) → 409 avec la règle (ADR 0001). */
+	@ExceptionHandler(ConflitRendezVous.class)
+	public ResponseEntity<ErreurDto> conflitRendezVous(ConflitRendezVous e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(ErreurDto.avecRegle(e.getMessage(), e.getCodeRegle()));
+	}
+
 	/** Mauvais identifiants détectés par Spring Security → même message vague. */
 	@ExceptionHandler(BadCredentialsException.class)
 	public ResponseEntity<ErreurDto> mauvaisIdentifiants(BadCredentialsException e) {
@@ -97,6 +104,21 @@ public class ApiExceptionHandler {
 					.body(ErreurDto.avecRegle(
 							"Cette spécialité est rattachée à un médecin : suppression impossible",
 							"RG-11"));
+		}
+		if (nomContrainte.contains("ex_rdv_medecin_chevauchement")) {
+			// Deux réservations simultanées sur le même créneau (ADR 0001,
+			// RG-01) : la contrainte d'exclusion tranche, l'application avait
+			// laissé passer les deux. 409 Conflict avec la règle.
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ErreurDto.avecRegle(
+							"Ce créneau n'est plus disponible : choisissez-en un autre",
+							"RG-01"));
+		}
+		if (nomContrainte.contains("ex_rdv_patient_chevauchement")) {
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ErreurDto.avecRegle(
+							"Vous avez déjà un rendez-vous sur ce créneau : choisissez-en un autre",
+							"RG-03"));
 		}
 		logger.warn("Violation de contrainte non identifiée : {}", nomContrainte);
 		return ResponseEntity.status(HttpStatus.CONFLICT)

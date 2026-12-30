@@ -1,0 +1,144 @@
+package com.medirdv.controller;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.medirdv.dto.CreerRendezVousRequest;
+import com.medirdv.dto.RendezVousResponse;
+import com.medirdv.entity.RoleUtilisateur;
+import com.medirdv.entity.Utilisateur;
+import com.medirdv.exception.ConflitRendezVous;
+import com.medirdv.exception.ExceptionMetier;
+import com.medirdv.security.JwtAuthenticationFilter;
+import com.medirdv.security.JwtService;
+import com.medirdv.security.SecurityConfig;
+import com.medirdv.service.ReservationService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Endpoint de réservation (P4) : 201, validation du motif (RG-14), rôle
+ * PATIENT exigé (RG-12), erreurs métier (RG-15, RG-18) en 400 et conflits
+ * (RG-01, RG-03) en 409 avec la référence de règle.
+ */
+@WebMvcTest(controllers = RendezVousController.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class})
+@ActiveProfiles("test")
+class RendezVousControllerTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private JwtService jwtService;
+
+	@MockitoBean
+	private ReservationService reservationService;
+
+	private static final String DEMANDE_VALIDE = """
+			{"medecinId": 10, "debut": "2027-01-04T08:00:00Z", "motif": "Consultation de contrôle"}""";
+
+	/** Jeton signé pour un compte du rôle donné (id fixe : entité non persistée). */
+	private String jeton(RoleUtilisateur role) {
+		var compte = new Utilisateur("compte@example.fr", "$2a$hash", "Nom", "Prenom",
+				role, true, false);
+		ReflectionTestUtils.setField(compte, "id", 5L);
+		return jwtService.generer(compte);
+	}
+
+	private static RendezVousResponse reponse() {
+		return new RendezVousResponse(99L, 10L, "Benali", "Karim", "Cardiologie", 5L, "Martin",
+				"Claire", "2027-01-04T08:00:00Z", "2027-01-04T08:30:00Z", "RESERVE",
+				"Consultation de contrôle");
+	}
+
+	@Test
+	void unPatientReserveUnCreneau() throws Exception {
+		// L'identité du patient vient du jeton (5L), jamais du corps.
+		given(reservationService.reserver(eq(5L), any(CreerRendezVousRequest.class)))
+				.willReturn(reponse());
+
+		mockMvc.perform(post("/api/rendez-vous")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_VALIDE))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").value(99))
+				.andExpect(jsonPath("$.statut").value("RESERVE"))
+				.andExpect(jsonPath("$.debut").value("2027-01-04T08:00:00Z"))
+				.andExpect(jsonPath("$.specialite").value("Cardiologie"));
+	}
+
+	@Test
+	void unMotifVideEstRefuseEn400SansAppelerLeService() throws Exception {
+		mockMvc.perform(post("/api/rendez-vous")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"medecinId": 10, "debut": "2027-01-04T08:00:00Z", "motif": "   "}"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.champs[0].champ").value("motif"));
+
+		verifyNoInteractions(reservationService);
+	}
+
+	@Test
+	void unMedecinNePeutPasReserverEnTantQuePatient() throws Exception {
+		mockMvc.perform(post("/api/rendez-vous")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_VALIDE))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(reservationService);
+	}
+
+	@Test
+	void sansJetonLaReservationEstRefuseeEn401() throws Exception {
+		mockMvc.perform(post("/api/rendez-vous")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_VALIDE))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void unCreneauDejaReserveRenvoie409AvecLaRegleRG01() throws Exception {
+		given(reservationService.reserver(eq(5L), any(CreerRendezVousRequest.class)))
+				.willThrow(new ConflitRendezVous("RG-01",
+						"Ce créneau n'est plus disponible : choisissez-en un autre"));
+
+		mockMvc.perform(post("/api/rendez-vous")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_VALIDE))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("RG-01"))
+				.andExpect(jsonPath("$.message").value(
+						"Ce créneau n'est plus disponible : choisissez-en un autre"));
+	}
+
+	@Test
+	void unCreneauInvalideRenvoie400AvecLaRegleRG15() throws Exception {
+		given(reservationService.reserver(eq(5L), any(CreerRendezVousRequest.class)))
+				.willThrow(new ExceptionMetier("RG-15", "Ce créneau est déjà passé"));
+
+		mockMvc.perform(post("/api/rendez-vous")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_VALIDE))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("RG-15"));
+	}
+}

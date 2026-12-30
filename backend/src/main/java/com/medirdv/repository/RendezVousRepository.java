@@ -1,0 +1,48 @@
+package com.medirdv.repository;
+
+import com.medirdv.entity.RendezVous;
+import com.medirdv.entity.StatutRendezVous;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface RendezVousRepository extends JpaRepository<RendezVous, Long> {
+
+	/**
+	 * Chevauchement actif pour un médecin (RG-01) : vérification applicative
+	 * pour un message clair, avant la garantie de la contrainte d'exclusion.
+	 * Deux intervalles {@code [debut, fin[} se chevauchent si
+	 * {@code debut < fin2 && fin > debut2}.
+	 */
+	@Query("SELECT CASE WHEN COUNT(r) > 0 THEN TRUE ELSE FALSE END FROM RendezVous r "
+			+ "WHERE r.medecin.id = :medecinId AND r.statut IN :statuts "
+			+ "AND r.debut < :fin AND r.fin > :debut")
+	boolean existeChevauchementMedecin(@Param("medecinId") Long medecinId,
+			@Param("debut") Instant debut, @Param("fin") Instant fin,
+			@Param("statuts") Collection<StatutRendezVous> statuts);
+
+	/**
+	 * Chevauchement actif pour un patient, quel que soit le médecin (RG-03).
+	 */
+	@Query("SELECT CASE WHEN COUNT(r) > 0 THEN TRUE ELSE FALSE END FROM RendezVous r "
+			+ "WHERE r.patient.utilisateurId = :patientId AND r.statut IN :statuts "
+			+ "AND r.debut < :fin AND r.fin > :debut")
+	boolean existeChevauchementPatient(@Param("patientId") Long patientId,
+			@Param("debut") Instant debut, @Param("fin") Instant fin,
+			@Param("statuts") Collection<StatutRendezVous> statuts);
+
+	/**
+	 * Rendez-vous du médecin qui chevauchent la fenêtre demandée (RG-05) :
+	 * utilisés par le port {@code RendezVousActifs} pour retirer les créneaux
+	 * occupés.
+	 */
+	@Query("SELECT r FROM RendezVous r WHERE r.medecin.id = :medecinId "
+			+ "AND r.statut IN :statuts AND r.debut < :fin AND r.fin > :debut "
+			+ "ORDER BY r.debut")
+	List<RendezVous> trouverActifsDuMedecin(@Param("medecinId") Long medecinId,
+			@Param("debut") Instant debut, @Param("fin") Instant fin,
+			@Param("statuts") Collection<StatutRendezVous> statuts);
+}
