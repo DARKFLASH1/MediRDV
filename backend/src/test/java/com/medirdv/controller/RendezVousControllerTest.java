@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.medirdv.dto.CreerRendezVousRequest;
 import com.medirdv.dto.RendezVousResponse;
+import com.medirdv.dto.ReporterRendezVousRequest;
 import com.medirdv.entity.RoleUtilisateur;
 import com.medirdv.entity.Utilisateur;
 import com.medirdv.exception.ConflitRendezVous;
@@ -188,5 +189,79 @@ class RendezVousControllerTest {
 						.content(DEMANDE_VALIDE))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("RG-15"));
+	}
+
+	private static final String DEMANDE_REPORT = """
+			{"medecinId": 10, "debut": "2027-01-05T08:00:00Z"}""";
+
+	@Test
+	void unPatientReporteSonRendezVousSurUnNouveauCreneau() throws Exception {
+		given(reservationService.reporter(eq(5L), eq(99L),
+				eq(new ReporterRendezVousRequest(10L, java.time.Instant.parse("2027-01-05T08:00:00Z")))))
+				.willReturn(new RendezVousResponse(100L, 10L, "Benali", "Karim",
+						"Cardiologie", 5L, "Martin", "Claire",
+						"2027-01-05T08:00:00Z", "2027-01-05T08:30:00Z", "RESERVE",
+						"Consultation de contrôle"));
+
+		mockMvc.perform(post("/api/rendez-vous/99/report")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_REPORT))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").value(100))
+				.andExpect(jsonPath("$.debut").value("2027-01-05T08:00:00Z"))
+				.andExpect(jsonPath("$.statut").value("RESERVE"));
+	}
+
+	@Test
+	void unReportSansDebutNiMedecinRenvoie400() throws Exception {
+		mockMvc.perform(post("/api/rendez-vous/99/report")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.champs[*].champ").value(
+						org.hamcrest.Matchers.hasItems("medecinId", "debut")));
+
+		verifyNoInteractions(reservationService);
+	}
+
+	@Test
+	void unReportAMoinsDeDeuxHeuresRenvoie400AvecRG02() throws Exception {
+		given(reservationService.reporter(eq(5L), eq(99L), any(ReporterRendezVousRequest.class)))
+				.willThrow(new ExceptionMetier("RG-02",
+						"Report impossible : un rendez-vous ne peut être reporté que jusqu'à 2 h avant son début"));
+
+		mockMvc.perform(post("/api/rendez-vous/99/report")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_REPORT))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("RG-02"));
+	}
+
+	@Test
+	void unReportSurUnCreneauPrisRenvoie409AvecRG01() throws Exception {
+		given(reservationService.reporter(eq(5L), eq(99L), any(ReporterRendezVousRequest.class)))
+				.willThrow(new ConflitRendezVous("RG-01",
+						"Ce créneau n'est plus disponible : choisissez-en un autre"));
+
+		mockMvc.perform(post("/api/rendez-vous/99/report")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_REPORT))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("RG-01"));
+	}
+
+	@Test
+	void unMedecinNePeutPasReporterLeRendezVousDunPatient() throws Exception {
+		mockMvc.perform(post("/api/rendez-vous/99/report")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(DEMANDE_REPORT))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(reservationService);
 	}
 }
