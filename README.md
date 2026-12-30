@@ -12,21 +12,19 @@ avec une CI verte.
 
 ## Statut
 
-Sprint **S3 — médecins et disponibilités terminé** : l'administrateur gère
-le catalogue des spécialités (RG-11 : nom unique, suppression refusée si un
-médecin est rattaché), crée les comptes médecins (spécialité, durée de
-consultation, 30 min par défaut) avec le verrou de première connexion RG-19
-(page `/mot-de-passe`, 423 partout ailleurs tant que le mot de passe n'est
-pas changé — ADR 0004), et désactive ou réactive les comptes (RG-17). Les
-médecins définissent leurs plages hebdomadaires (page `/disponibilites`) :
-RG-08 refuse les plages invalides ou qui se chevauchent, RG-09 garantit que
-modifier ou supprimer une plage n'annule jamais un rendez-vous déjà pris.
-Les patients consultent les créneaux libres d'un médecin (pages `/medecins`
-et `/medecins/:id`) : RG-05 les calcule à partir des disponibilités sur
-8 semaines maximum, RG-13 les affiche en heure locale (ADR 0005). Le
-squelette S1 et l'authentification S2 restent en place.
+Sprint **S4 — réservation terminé** : le patient recherche un médecin par
+spécialité ou par nom (page `/medecins`), consulte ses créneaux libres
+(page `/medecins/:id`) et réserve un créneau avec un motif (RG-01, RG-03,
+RG-14, RG-15). Les conflits de réservation sont empêchés au niveau de la
+base par les contraintes d'exclusion PostgreSQL (ADR 0001) et chaque
+création ou changement de statut est historisé (RG-16). Depuis la page
+`/mes-rendez-vous`, le patient retrouve ses rendez-vous à venir et passés
+en heure locale (RG-13), peut annuler ou reporter un rendez-vous jusqu'à
+2 h avant son début (RG-02, RG-04, RG-06) ; le report est atomique et les
+rendez-vous d'autrui restent inaccessibles (RG-12). Les sprints S1 à S3
+restent en place.
 
-Prochain sprint : **S4 — réservation**.
+Prochain sprint : **S5 — côté clinique**.
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 
@@ -67,7 +65,7 @@ cd frontend && npm install && npm start
 Ouvrir <http://localhost:4200> : la page affiche l'état de l'application et de
 la base via `GET /api/health`. Au premier démarrage (profil dev), le compte
 administrateur `ADMIN_EMAIL` est créé automatiquement : connectez-vous avec
-pour créer les comptes secrétaires et, plus tard, médecins.
+pour créer les comptes secrétaires et médecins.
 
 ## Tests
 
