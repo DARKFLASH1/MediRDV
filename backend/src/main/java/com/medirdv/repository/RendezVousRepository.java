@@ -47,6 +47,21 @@ public interface RendezVousRepository extends JpaRepository<RendezVous, Long> {
 			@Param("statuts") Collection<StatutRendezVous> statuts);
 
 	/**
+	 * Rendez-vous actifs d'un médecin dont l'intervalle recoupe la fenêtre
+	 * demandée (agenda M2, RG-12, RG-13). Les relations nécessaires au DTO
+	 * sont chargées en une seule requête (open-in-view désactivé).
+	 */
+	@Query("SELECT r FROM RendezVous r "
+			+ "JOIN FETCH r.medecin m JOIN FETCH m.utilisateur "
+			+ "JOIN FETCH m.specialite "
+			+ "JOIN FETCH r.patient p JOIN FETCH p.utilisateur "
+			+ "WHERE m.id = :medecinId AND r.statut IN :statuts "
+			+ "AND r.debut < :fin AND r.fin > :debut ORDER BY r.debut")
+	List<RendezVous> trouverActifsDuMedecinEntre(@Param("medecinId") Long medecinId,
+			@Param("debut") Instant debut, @Param("fin") Instant fin,
+			@Param("statuts") Collection<StatutRendezVous> statuts);
+
+	/**
 	 * Tous les rendez-vous d'un patient (P7, RG-12), avec le médecin, sa
 	 * spécialité et son compte, ainsi que le patient et son compte déjà
 	 * chargés : la réponse DTO peut être construite hors session JPA

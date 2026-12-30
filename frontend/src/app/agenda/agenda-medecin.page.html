@@ -1,0 +1,93 @@
+<section class="agenda">
+  <header class="entete">
+    <h1>Mon agenda</h1>
+    <span class="fuseau" role="note">Heures affichées en {{ fuseau() }}</span>
+  </header>
+
+  <div class="barre-outils">
+    <button mat-stroked-button type="button" (click)="aujourdhui()" [disabled]="chargement()">
+      Aujourd'hui
+    </button>
+    <button mat-icon-button type="button" aria-label="Période précédente" (click)="precedent()">
+      ‹
+    </button>
+    <button mat-icon-button type="button" aria-label="Période suivante" (click)="suivant()">
+      ›
+    </button>
+    <strong class="periode">{{ libellePeriode() }}</strong>
+    <mat-button-toggle-group
+      class="vues"
+      [value]="vue()"
+      (change)="changerVue($event.value)"
+      aria-label="Vue de l'agenda"
+    >
+      <mat-button-toggle value="JOUR">Jour</mat-button-toggle>
+      <mat-button-toggle value="SEMAINE">Semaine</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+
+  @if (erreur(); as message) {
+    <p class="erreur" role="alert">{{ message }}</p>
+  }
+
+  <div class="contenu">
+    <div class="grille" [style.--nb-jours]="jours().length">
+      <div class="coin"></div>
+      @for (jour of jours(); track jour; let c = $index) {
+        <div
+          class="entete-jour"
+          [class.aujourdhui]="estAujourdhui(jour)"
+          [style.grid-column]="c + 2"
+          [style.grid-row]="1"
+        >
+          {{ nomJour(jour) }}
+        </div>
+      }
+
+      @for (ligne of lignes; track ligne.index) {
+        <div class="heure" [style.grid-column]="1" [style.grid-row]="ligne.index + 2">
+          {{ ligne.libelle }}
+        </div>
+        @for (jour of jours(); track jour; let c = $index) {
+          <div class="cellule" [style.grid-column]="c + 2" [style.grid-row]="ligne.index + 2"></div>
+        }
+      }
+
+      @for (rdv of agenda()?.rendezVous ?? []; track rdv.id) {
+        <button
+          type="button"
+          class="bloc"
+          [class]="'bloc statut-' + rdv.statut.toLowerCase()"
+          [class.selectionne]="estClique(rdv)"
+          [style.grid-column]="colonne(rdv)"
+          [style.grid-row]="rangeRdv(rdv)"
+          (click)="selectionner(rdv)"
+        >
+          <span class="heure-bloc">{{ heure(rdv.debut) }}</span>
+          <span class="patient">{{ rdv.prenomPatient }} {{ rdv.nomPatient }}</span>
+          <span class="motif">{{ rdv.motif }}</span>
+          <span class="statut">{{ libelleStatut(rdv.statut) }}</span>
+        </button>
+      }
+    </div>
+
+    @if (agenda() && agenda()!.rendezVous.length === 0) {
+      <p class="vide" role="status">Aucun rendez-vous actif sur cette période.</p>
+    }
+
+    @if (selection(); as rdv) {
+      <aside class="panneau" aria-label="Détail du rendez-vous">
+        <div class="panneau-entete">
+          <h2>{{ rdv.prenomPatient }} {{ rdv.nomPatient }}</h2>
+          <button mat-button type="button" (click)="fermerPanneau()">Fermer</button>
+        </div>
+        <p class="telephone">{{ rdv.telephonePatient || 'Téléphone non renseigné' }}</p>
+        <p class="date">{{ dateHeure(rdv.debut) }}</p>
+        <p class="plage">{{ plageHoraire(rdv) }}</p>
+        <app-badge-statut [statut]="rdv.statut" />
+        <h3>Motif</h3>
+        <p class="motif-complet">{{ rdv.motif }}</p>
+      </aside>
+    }
+  </div>
+</section>

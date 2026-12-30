@@ -66,7 +66,7 @@ class RendezVousControllerTest {
 
 	private static RendezVousResponse reponse() {
 		return new RendezVousResponse(99L, 10L, "Benali", "Karim", "Cardiologie", 5L, "Martin",
-				"Claire", "2027-01-04T08:00:00Z", "2027-01-04T08:30:00Z", "RESERVE",
+				"Claire", "0600000000", "2027-01-04T08:00:00Z", "2027-01-04T08:30:00Z", "RESERVE",
 				"Consultation de contrôle");
 	}
 
@@ -138,7 +138,7 @@ class RendezVousControllerTest {
 	@Test
 	void unPatientAnnuleSonRendezVous() throws Exception {
 		given(reservationService.annuler(5L, 99L)).willReturn(new RendezVousResponse(99L, 10L,
-				"Benali", "Karim", "Cardiologie", 5L, "Martin", "Claire",
+				"Benali", "Karim", "Cardiologie", 5L, "Martin", "Claire", "0600000000",
 				"2027-01-04T08:00:00Z", "2027-01-04T08:30:00Z", "ANNULE",
 				"Consultation de contrôle"));
 
@@ -202,7 +202,7 @@ class RendezVousControllerTest {
 		given(reservationService.reporter(eq(5L), eq(99L),
 				eq(new ReporterRendezVousRequest(10L, java.time.Instant.parse("2027-01-05T08:00:00Z")))))
 				.willReturn(new RendezVousResponse(100L, 10L, "Benali", "Karim",
-						"Cardiologie", 5L, "Martin", "Claire",
+						"Cardiologie", 5L, "Martin", "Claire", "0600000000",
 						"2027-01-05T08:00:00Z", "2027-01-05T08:30:00Z", "RESERVE",
 						"Consultation de contrôle"));
 
