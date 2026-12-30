@@ -41,6 +41,14 @@
     }
   }
 
+  .succes {
+    background: #e6f4ea;
+    border-radius: 0.5rem;
+    color: #137333;
+    margin: 0.75rem 0;
+    padding: 0.5rem 0.75rem;
+  }
+
   .creneau {
     background: #e8f0fe;
     border: 1px solid #d2e3fc;
@@ -48,5 +56,32 @@
     color: #1a73e8;
     font-variant-numeric: tabular-nums;
     padding: 0.4rem 0.75rem;
+
+    &.actif {
+      background: #1a73e8;
+      border-color: #1a73e8;
+      color: #fff;
+    }
+  }
+
+  .reservation {
+    border: 1px solid #dadce0;
+    border-radius: 0.5rem;
+    margin: 1rem 0;
+    padding: 1rem;
+
+    h3 {
+      font-size: 1rem;
+      margin: 0 0 0.75rem;
+    }
+
+    .motif {
+      width: 100%;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+    }
   }
 }

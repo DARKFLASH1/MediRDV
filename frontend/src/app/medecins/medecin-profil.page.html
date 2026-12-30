@@ -19,6 +19,51 @@
         Fuseau de la clinique : <strong>{{ p.fuseau }}</strong> — heures affichées en local (RG-13)
       </p>
 
+      @if (confirmation(); as rdv) {
+        <p class="succes" role="status">
+          Rendez-vous réservé : Dr {{ rdv.prenomMedecin }} {{ rdv.nomMedecin }} ({{
+            rdv.specialite
+          }}), le {{ dateHeure(rdv.debut, p.fuseau) }}. Statut : {{ rdv.statut }}. Motif :
+          {{ rdv.motif }}.
+        </p>
+      }
+
+      @if (erreurReservation(); as message) {
+        <p class="erreur" role="alert">{{ message }}</p>
+      }
+
+      @if (selection(); as choix) {
+        <section class="reservation" aria-label="Réserver le créneau sélectionné">
+          <h3>Réserver le {{ libelleJour(choix.date) }} à {{ choix.heure }}</h3>
+          <form [formGroup]="formulaire" (ngSubmit)="reserver()">
+            <mat-form-field appearance="outline" class="motif">
+              <mat-label>Motif de consultation</mat-label>
+              <textarea
+                matInput
+                formControlName="motif"
+                rows="2"
+                maxlength="255"
+                placeholder="ex. Consultation de contrôle"
+              ></textarea>
+              <mat-hint>Obligatoire, 255 caractères maximum (RG-14)</mat-hint>
+            </mat-form-field>
+            <div class="actions">
+              <button mat-flat-button color="primary" type="submit" [disabled]="envoiEnCours()">
+                Confirmer la réservation
+              </button>
+              <button
+                mat-button
+                type="button"
+                (click)="annulerSelection()"
+                [disabled]="envoiEnCours()"
+              >
+                Annuler
+              </button>
+            </div>
+          </form>
+        </section>
+      }
+
       @if (p.jours.length === 0) {
         <p class="vide" role="status">
           Aucun créneau disponible pour le moment. Revenez plus tard : les créneaux se libèrent au
@@ -38,7 +83,16 @@
             <h3>{{ libelleJour(jour.date) }}</h3>
             <div class="grille">
               @for (creneau of jour.creneaux; track creneau.debut) {
-                <span class="creneau">{{ heure(creneau.debut, p.fuseau) }}</span>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="creneau"
+                  [class.actif]="selection()?.creneau?.debut === creneau.debut"
+                  [disabled]="envoiEnCours()"
+                  (click)="selectionner(jour.date, creneau, heure(creneau.debut, p.fuseau))"
+                >
+                  {{ heure(creneau.debut, p.fuseau) }}
+                </button>
               }
             </div>
           </section>

@@ -83,6 +83,10 @@ public class SecurityConfig {
 								// le service ne manipule que SES plages, l'identifiant
 								// venant du jeton.
 								.requestMatchers("/api/medecin/**").hasRole("MEDECIN")
+								// Rendez-vous réservés au patient (P4, RG-12) : le
+								// patient ne manipule que SES rendez-vous, son
+								// identifiant venant du jeton.
+								.requestMatchers("/api/rendez-vous/**").hasRole("PATIENT")
 								// Tout le reste exige un jeton valide : défaut sûr,
 								// un nouvel endpoint oublié n'est pas public par hasard.
 								.anyRequest().authenticated();
