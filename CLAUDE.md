@@ -19,8 +19,9 @@ démarche DevOps (CI, tests, Docker, documentation).
 - Sprint **S4 (réservation) terminé** : PR #42 à #46 fusionnées, tag `v0.4.0`,
   milestone S4 clôturée
 - Sprint **S5 (côté clinique) en cours** : issues #19 (agenda du médecin), #20 (clôture de
-  consultation), #21 (tableau du jour du secrétaire) et #22 (marquage d'un patient arrivé)
-  fusionnées via PR #48, #49, #50 et #52, issues #23 à #25 ouvertes
+  consultation), #21 (tableau du jour du secrétaire), #22 (marquage d'un patient arrivé) et
+  #23 (marquage d'un patient absent) fusionnées via PR #48 à #50, #52 et #54,
+  issues #24 et #25 ouvertes
 - Fait (S0) : plan, user stories et règles métier (`docs/user-stories.md`), modèle de données
   (`docs/modele-donnees.md`), ADR 0001 acceptée, maquettes (`docs/maquettes/`), backlog GitHub
   (issues #2 à #25, milestones S1 à S6, Project « MediRDV » en Kanban)
@@ -43,8 +44,9 @@ démarche DevOps (CI, tests, Docker, documentation).
 - Fait (S5) : agenda du médecin par jour ou semaine et clôture de consultation (#19, #20),
   tableau du jour du secrétaire avec filtres médecin et statut (`GET /api/secretariat/rendez-vous`,
   page `/secretariat/jour`) (#21), marquage d'un patient comme arrivé
-  (`POST /api/secretariat/rendez-vous/{id}/arrivee`, RG-04/07/16) (#22)
-- Prochaine étape : sprint **S5 — côté clinique** (issues #23 à #25 ; #19 à #22 déjà fusionnées)
+  (`POST /api/secretariat/rendez-vous/{id}/arrivee`, RG-04/07/16) (#22), marquage d'un patient
+  absent (`POST /api/secretariat/rendez-vous/{id}/absence`, RG-04/07/16) (#23)
+- Prochaine étape : sprint **S5 — côté clinique** (issues #24 et #25 ; #19 à #23 déjà fusionnées)
 
 ## Stack
 
