@@ -18,8 +18,9 @@ démarche DevOps (CI, tests, Docker, documentation).
   milestone S3 clôturée
 - Sprint **S4 (réservation) terminé** : PR #42 à #46 fusionnées, tag `v0.4.0`,
   milestone S4 clôturée
-- Sprint **S5 (côté clinique) en cours** : issue #19 (agenda du médecin) fusionnée
-  via PR #48, issues #20 à #25 ouvertes
+- Sprint **S5 (côté clinique) en cours** : issues #19 (agenda du médecin), #20 (clôture de
+  consultation) et #21 (tableau du jour du secrétaire) fusionnées via PR #48, #49 et #50,
+  issues #22 à #25 ouvertes
 - Fait (S0) : plan, user stories et règles métier (`docs/user-stories.md`), modèle de données
   (`docs/modele-donnees.md`), ADR 0001 acceptée, maquettes (`docs/maquettes/`), backlog GitHub
   (issues #2 à #25, milestones S1 à S6, Project « MediRDV » en Kanban)
@@ -39,7 +40,10 @@ démarche DevOps (CI, tests, Docker, documentation).
   RG-02/04/12/16 (#16), report atomique RG-06 (#17), consultation « Mes rendez-vous »
   avec page `/mes-rendez-vous`, annulation et report côté Angular (#18), config
   `medirdv.reservation.delai-annulation-heures`
-- Prochaine étape : sprint **S5 — côté clinique** (issues #20 à #25 ; #19 déjà fusionnée)
+- Fait (S5) : agenda du médecin par jour ou semaine et clôture de consultation (#19, #20),
+  tableau du jour du secrétaire avec filtres médecin et statut (`GET /api/secretariat/rendez-vous`,
+  page `/secretariat/jour`) (#21)
+- Prochaine étape : sprint **S5 — côté clinique** (issues #22 à #25 ; #19 à #21 déjà fusionnées)
 
 ## Stack
 
