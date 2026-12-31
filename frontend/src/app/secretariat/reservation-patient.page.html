@@ -1,0 +1,153 @@
+<section class="reservation-patient">
+  <header class="entete">
+    <h1>Réserver pour un patient</h1>
+    <a mat-stroked-button routerLink="/secretariat/jour">← Tableau du jour</a>
+  </header>
+
+  @if (confirmation(); as rdv) {
+    <p class="succes" role="status">
+      Rendez-vous réservé pour {{ rdv.prenomPatient }} {{ rdv.nomPatient }} : Dr
+      {{ rdv.prenomMedecin }} {{ rdv.nomMedecin }} ({{ rdv.specialite }}), le
+      {{ dateHeure(rdv.debut, creneaux()?.fuseau ?? 'Europe/Paris') }}. Statut : {{ rdv.statut }}.
+      Motif : {{ rdv.motif }}.
+    </p>
+  }
+  @if (erreurReservation(); as message) {
+    <p class="erreur" role="alert">{{ message }}</p>
+  }
+
+  <section class="etape" aria-label="Retrouver le patient">
+    <h2>1. Retrouver le patient</h2>
+
+    @if (patient(); as p) {
+      <p class="patient-choisi">
+        <strong>{{ p.prenom }} {{ p.nom }}</strong> — {{ p.email }} — {{ p.telephone }}
+        <button mat-stroked-button type="button" (click)="changerDePatient()">Changer</button>
+      </p>
+    } @else {
+      @if (erreurRecherche(); as message) {
+        <p class="erreur" role="alert">{{ message }}</p>
+      }
+
+      <form class="recherche" (submit)="$event.preventDefault(); rechercher()">
+        <mat-form-field appearance="outline">
+          <mat-label>Nom ou email du patient</mat-label>
+          <input
+            matInput
+            [formControl]="recherche"
+            placeholder="ex. Martin ou claire@example.fr"
+            aria-label="Nom ou email du patient"
+          />
+          <mat-hint>2 caractères minimum — un patient sans compte n'apparaît pas (RG-10)</mat-hint>
+        </mat-form-field>
+        <button mat-stroked-button type="submit" [disabled]="rechercheEnCours()">Rechercher</button>
+      </form>
+
+      @if (patients(); as liste) {
+        @if (liste.length === 0) {
+          <p class="vide" role="status">
+            Aucun patient trouvé — il doit d'abord créer son compte (RG-10).
+          </p>
+        } @else {
+          <ul class="resultats">
+            @for (p of liste; track p.id) {
+              <li>
+                <button mat-stroked-button type="button" (click)="choisirPatient(p)">
+                  <strong>{{ p.prenom }} {{ p.nom }}</strong> — {{ p.email }} —
+                  {{ p.telephone }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  </section>
+
+  @if (patient(); as p) {
+    <section class="etape" aria-label="Choisir le médecin et le créneau">
+      <h2>2. Choisir le médecin et le créneau</h2>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Médecin</mat-label>
+        <mat-select
+          (selectionChange)="changerMedecin($event.value)"
+          aria-label="Médecin"
+          [disabled]="envoiEnCours()"
+        >
+          <mat-option value="">Choisir un médecin</mat-option>
+          @for (medecin of listeMedecins(); track medecin.id) {
+            <mat-option [value]="medecin.id">
+              Dr {{ medecin.prenom }} {{ medecin.nom }} — {{ medecin.specialite }}
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      @if (creneaux(); as profil) {
+        @if (profil.jours.length === 0) {
+          <p class="vide" role="status">
+            Aucun créneau disponible pour ce médecin. Revenez plus tard : les créneaux se libèrent
+            au fil des annulations.
+          </p>
+        } @else {
+          <p class="rappel" role="note">
+            {{ profil.jours.length }} jour(s) propose(nt) des créneaux — dans la limite de 8
+            semaines (RG-05).
+          </p>
+          @for (jour of profil.jours; track jour.date) {
+            <section class="jour">
+              <h3>{{ libelleJour(jour.date) }}</h3>
+              <div class="grille">
+                @for (creneau of jour.creneaux; track creneau.debut) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="creneau"
+                    [class.actif]="selection()?.creneau?.debut === creneau.debut"
+                    [disabled]="envoiEnCours()"
+                    (click)="selectionner(jour.date, creneau, heure(creneau.debut, profil.fuseau))"
+                  >
+                    {{ heure(creneau.debut, profil.fuseau) }}
+                  </button>
+                }
+              </div>
+            </section>
+          }
+        }
+      }
+    </section>
+
+    @if (selection(); as choix) {
+      <section class="etape" aria-label="Saisir le motif et valider">
+        <h2>3. Motif — réserver le {{ libelleJour(choix.date) }} à {{ choix.heure }}</h2>
+        <form [formGroup]="formulaire" (ngSubmit)="reserver()">
+          <mat-form-field appearance="outline" class="motif">
+            <mat-label>Motif de consultation</mat-label>
+            <textarea
+              matInput
+              formControlName="motif"
+              rows="2"
+              maxlength="255"
+              placeholder="ex. Consultation de contrôle"
+            ></textarea>
+            <mat-hint>Obligatoire, 255 caractères maximum (RG-14)</mat-hint>
+          </mat-form-field>
+          <div class="actions">
+            <button mat-flat-button color="primary" type="submit" [disabled]="envoiEnCours()">
+              Réserver pour {{ p.prenom }} {{ p.nom }}
+            </button>
+            <button
+              mat-button
+              type="button"
+              (click)="annulerSelection()"
+              [disabled]="envoiEnCours()"
+            >
+              Annuler
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+  }
+</section>

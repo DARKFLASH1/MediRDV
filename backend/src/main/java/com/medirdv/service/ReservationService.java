@@ -6,13 +6,16 @@ import com.medirdv.dto.CreerRendezVousRequest;
 import com.medirdv.dto.MesRendezVousResponse;
 import com.medirdv.dto.RendezVousResponse;
 import com.medirdv.dto.ReporterRendezVousRequest;
+import com.medirdv.dto.ReserverPourPatientRequest;
 import com.medirdv.entity.Disponibilite;
 import com.medirdv.entity.HistoriqueStatut;
 import com.medirdv.entity.Medecin;
 import com.medirdv.entity.Patient;
 import com.medirdv.entity.RendezVous;
 import com.medirdv.entity.StatutRendezVous;
+import com.medirdv.entity.Utilisateur;
 import com.medirdv.exception.ConflitRendezVous;
+import com.medirdv.exception.EchecAuthentification;
 import com.medirdv.exception.ExceptionMetier;
 import com.medirdv.exception.RessourceIntrouvable;
 import com.medirdv.repository.DisponibiliteRepository;
@@ -20,6 +23,7 @@ import com.medirdv.repository.HistoriqueStatutRepository;
 import com.medirdv.repository.MedecinRepository;
 import com.medirdv.repository.PatientRepository;
 import com.medirdv.repository.RendezVousRepository;
+import com.medirdv.repository.UtilisateurRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,8 +37,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Réservation, annulation et report d'un rendez-vous par un patient (P4, P5
- * et P6, sprint S4).
+ * Réservation, annulation et report d'un rendez-vous — par un patient
+ * (P4, P5 et P6, sprint S4) ou pour un patient choisi par la secrétaire
+ * (SE5, sprint S5).
+ *
+ * Règles couvertes à la réservation pour un patient (SE5) :
+ * - RG-12 : le secrétariat agit sur les rendez-vous de tous les médecins ;
+ * - le patient doit exister en base (point ouvert 3 : un patient sans
+ *   compte n'est pas trouvable, il doit d'abord créer son compte) ;
+ * - RG-16 : la création est historisée avec <strong>la secrétaire</strong>
+ *   comme auteur, pas le patient.
  *
  * Règles couvertes à la réservation :
  * - RG-18 / RG-17 : un médecin désactivé ne peut pas être réservé ;
@@ -83,6 +95,7 @@ public class ReservationService {
 	private final DisponibiliteRepository disponibilites;
 	private final RendezVousRepository rendezVous;
 	private final HistoriqueStatutRepository historique;
+	private final UtilisateurRepository utilisateurs;
 	private final ZoneId fuseauClinique;
 	private final int horizonJours;
 	private final int delaiAnnulationHeures;
@@ -90,13 +103,14 @@ public class ReservationService {
 
 	public ReservationService(MedecinRepository medecins, PatientRepository patients,
 			DisponibiliteRepository disponibilites, RendezVousRepository rendezVous,
-			HistoriqueStatutRepository historique, CliniqueProperties clinique,
-			ReservationProperties reservation, Clock horloge) {
+			HistoriqueStatutRepository historique, UtilisateurRepository utilisateurs,
+			CliniqueProperties clinique, ReservationProperties reservation, Clock horloge) {
 		this.medecins = medecins;
 		this.patients = patients;
 		this.disponibilites = disponibilites;
 		this.rendezVous = rendezVous;
 		this.historique = historique;
+		this.utilisateurs = utilisateurs;
 		this.fuseauClinique = clinique.zone();
 		this.horizonJours = reservation.horizonJours();
 		this.delaiAnnulationHeures = reservation.delaiAnnulationHeures();
@@ -112,17 +126,37 @@ public class ReservationService {
 	 */
 	@Transactional
 	public RendezVousResponse reserver(Long patientId, CreerRendezVousRequest demande) {
-		String motif = demande.motif() == null ? "" : demande.motif().trim();
-		if (motif.isEmpty() || motif.length() > LONGUEUR_MAX_MOTIF) {
-			throw new ExceptionMetier("RG-14",
-					"Le motif de consultation est obligatoire (255 caractères max)");
-		}
+		String motif = normaliserMotif(demande.motif());
 
 		var medecin = chargerMedecinActif(demande.medecinId());
 		var patient = patients.findById(patientId)
 				.orElseThrow(() -> new ExceptionMetier("RG-12",
 						"Seul un patient peut réserver un rendez-vous"));
-		return enregistrerReservation(medecin, patient, demande.debut(), motif);
+		return enregistrerReservation(medecin, patient, demande.debut(), motif,
+				patient.getUtilisateur());
+	}
+
+	/**
+	 * Réserve un créneau pour un patient choisi par le secrétariat (SE5,
+	 * sprint S5) : mêmes contrôles que la réservation par le patient
+	 * (RG-14, RG-15, RG-01, RG-03, RG-18), mais le patient est celui de la
+	 * demande et l'auteur de la ligne d'historique est la secrétaire
+	 * connectée (RG-16).
+	 *
+	 * @param secretaireId Identifiant du secrétaire connecté (vient du jeton).
+	 * @param demande      Patient, médecin, début du créneau et motif.
+	 */
+	@Transactional
+	public RendezVousResponse reserverPourPatient(Long secretaireId,
+			ReserverPourPatientRequest demande) {
+		String motif = normaliserMotif(demande.motif());
+
+		var medecin = chargerMedecinActif(demande.medecinId());
+		var patient = patients.findById(demande.patientId())
+				.orElseThrow(() -> new RessourceIntrouvable("Patient introuvable"));
+		var secretaire = utilisateurs.findById(secretaireId)
+				.orElseThrow(() -> new EchecAuthentification("Session invalide"));
+		return enregistrerReservation(medecin, patient, demande.debut(), motif, secretaire);
 	}
 
 	/**
@@ -193,7 +227,7 @@ public class ReservationService {
 		// RG-03, RG-16). Toute exception ici annule la transaction, y compris
 		// l'annulation de l'ancien rendez-vous.
 		var reponse = enregistrerReservation(medecin, patient, demande.debut(),
-				ancien.getMotif());
+				ancien.getMotif(), patient.getUtilisateur());
 		// RG-16 : l'annulation de l'ancien est historisée avec le patient
 		// comme auteur (seulement une fois le nouveau créneau validé).
 		historique.save(new HistoriqueStatut(ancien, ancienStatut,
@@ -247,6 +281,16 @@ public class ReservationService {
 		return nonClos && rdv.getFin().isAfter(maintenant);
 	}
 
+	/** RG-14 : motif obligatoire, rogné, 255 caractères maximum. */
+	private static String normaliserMotif(String motif) {
+		String normalise = motif == null ? "" : motif.trim();
+		if (normalise.isEmpty() || normalise.length() > LONGUEUR_MAX_MOTIF) {
+			throw new ExceptionMetier("RG-14",
+					"Le motif de consultation est obligatoire (255 caractères max)");
+		}
+		return normalise;
+	}
+
 	private Medecin chargerMedecinActif(Long medecinId) {
 		var medecin = medecins.findById(medecinId)
 				.orElseThrow(() -> new RessourceIntrouvable("Médecin introuvable"));
@@ -292,11 +336,12 @@ public class ReservationService {
 
 	/**
 	 * Valide et enregistre un nouveau rendez-vous RESERVE, avec sa ligne de
-	 * création dans l'historique (RG-16). Utilisé par la réservation (P4) et
-	 * le report (P6).
+	 * création dans l'historique (RG-16). Utilisé par la réservation (P4),
+	 * le report (P6) et la réservation pour un patient par le secrétariat
+	 * (SE5) — l'auteur de la ligne est alors passé par l'appelant.
 	 */
 	private RendezVousResponse enregistrerReservation(Medecin medecin, Patient patient,
-			Instant debut, String motif) {
+			Instant debut, String motif, Utilisateur auteur) {
 		Instant maintenant = Instant.now(horloge);
 		if (!debut.isAfter(maintenant)) {
 			throw new ExceptionMetier("RG-15", "Ce créneau est déjà passé");
@@ -331,8 +376,7 @@ public class ReservationService {
 				StatutRendezVous.RESERVE);
 		rendezVous.saveAndFlush(nouveau);
 		// RG-16 : la création est la première ligne de l'historique.
-		historique.save(new HistoriqueStatut(nouveau, null, StatutRendezVous.RESERVE,
-				patient.getUtilisateur()));
+		historique.save(new HistoriqueStatut(nouveau, null, StatutRendezVous.RESERVE, auteur));
 		return RendezVousResponse.depuis(nouveau);
 	}
 

@@ -11,6 +11,7 @@ import { MedecinProfilPage } from './medecins/medecin-profil.page';
 import { MedecinsPage } from './medecins/medecins.page';
 import { MotDePassePage } from './mot-de-passe/mot-de-passe.page';
 import { MesRendezVousPage } from './rendezvous/mes-rendez-vous.page';
+import { ReservationPatientPage } from './secretariat/reservation-patient.page';
 import { TableauJourPage } from './secretariat/tableau-jour.page';
 
 export const routes: Routes = [
@@ -41,7 +42,8 @@ export const routes: Routes = [
   },
 
   // Espace secrétaire (S5) : layout du personnel partagé, tableau du jour
-  // (SE1) — le serveur exige le rôle SECRETAIRE sur /api/secretariat/**.
+  // (SE1) et réservation pour un patient (SE5) — le serveur exige le rôle
+  // SECRETAIRE sur /api/secretariat/**.
   {
     path: 'secretariat',
     component: LayoutPersonnel,
@@ -50,6 +52,7 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'jour', pathMatch: 'full' },
       { path: 'jour', component: TableauJourPage },
+      { path: 'reservation', component: ReservationPatientPage },
     ],
   },
 

@@ -1,6 +1,10 @@
 package com.medirdv.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.medirdv.dto.RendezVousResponse;
+import com.medirdv.dto.ReserverPourPatientRequest;
 import com.medirdv.dto.TableauJourResponse;
 import com.medirdv.entity.RendezVous;
 import com.medirdv.entity.RoleUtilisateur;
@@ -17,9 +22,11 @@ import com.medirdv.security.JwtAuthenticationFilter;
 import com.medirdv.security.JwtService;
 import com.medirdv.security.SecurityConfig;
 import com.medirdv.service.MarquageStatutService;
+import com.medirdv.service.ReservationService;
 import com.medirdv.service.TableauJourService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -31,10 +38,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Endpoints du secrétariat (SE1 à SE4) : réservés au rôle SECRETAIRE (RG-12),
+ * Endpoints du secrétariat (SE1 à SE5) : réservés au rôle SECRETAIRE (RG-12),
  * filtres optionnels transmis tels quels, refus en 403 pour les autres rôles,
  * 401 sans jeton et 400 pour un paramètre ou une transition invalide
- * (RG-04, RG-07).
+ * (RG-04, RG-07, RG-14).
  */
 @WebMvcTest(controllers = SecretariatRendezVousController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class})
@@ -52,6 +59,9 @@ class SecretariatRendezVousControllerTest {
 
 	@MockitoBean
 	private MarquageStatutService statutService;
+
+	@MockitoBean
+	private ReservationService reservationService;
 
 	private String jeton(RoleUtilisateur role) {
 		var compte = new Utilisateur("compte@example.fr", "$2a$hash", "Nom", "Prenom",
@@ -279,6 +289,57 @@ class SecretariatRendezVousControllerTest {
 				.andExpect(jsonPath("$.champs[0].champ").value("statut"));
 
 		verifyNoInteractions(statutService);
+	}
+
+	@Test
+	void uneSecretaireReservePourUnPatientEtRecoit201() throws Exception {
+		given(reservationService.reserverPourPatient(eq(5L), any()))
+				.willReturn(new RendezVousResponse(77L, 10L, "Benali", "Karim",
+						"Cardiologie", 8L, "Martin", "Claire", "0600000000",
+						"2027-01-11T08:00:00Z", "2027-01-11T08:30:00Z", "RESERVE",
+						"Contrôle"));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"patientId": 8, "medecinId": 10,
+								 "debut": "2027-01-11T08:00:00Z", "motif": "Contrôle"}""")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").value(77))
+				.andExpect(jsonPath("$.statut").value("RESERVE"));
+
+		// Le service reçoit bien l'identifiant du secrétaire connecté (RG-16).
+		var captur = ArgumentCaptor.forClass(ReserverPourPatientRequest.class);
+		verify(reservationService).reserverPourPatient(eq(5L), captur.capture());
+		assertThat(captur.getValue().patientId()).isEqualTo(8L);
+	}
+
+	@Test
+	void uneReservationSansPatientRenvoie400() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"medecinId": 10, "debut": "2027-01-11T08:00:00Z",
+								 "motif": "Contrôle"}""")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.champs[0].champ").value("patientId"));
+
+		verifyNoInteractions(reservationService);
+	}
+
+	@Test
+	void unMedecinNePeutPasReserverPourUnPatient() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"patientId": 8, "medecinId": 10,
+								 "debut": "2027-01-11T08:00:00Z", "motif": "Contrôle"}""")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN)))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(reservationService);
 	}
 
 	@Test

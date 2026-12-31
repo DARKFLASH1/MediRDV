@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RendezVous } from '../rendezvous/rendez-vous.service';
-import { SecretariatService, TableauJour } from './secretariat.service';
+import { PatientResume, SecretariatService, TableauJour } from './secretariat.service';
 
 describe('SecretariatService', () => {
   let service: SecretariatService;
@@ -85,6 +85,46 @@ describe('SecretariatService', () => {
 
     expect(resultat?.id).toBe(7);
     expect(resultat?.statut).toBe('ABSENT');
+  });
+
+  it('recherche un patient : GET /api/secretariat/patients?recherche= (SE5)', () => {
+    let resultat: PatientResume[] | undefined;
+    service.rechercherPatients('Martin').subscribe((liste) => (resultat = liste));
+
+    const requete = httpTesting.expectOne(
+      (r) => r.url === '/api/secretariat/patients' && r.params.get('recherche') === 'Martin',
+    );
+    expect(requete.request.method).toBe('GET');
+    requete.flush([
+      { id: 8, nom: 'Martin', prenom: 'Claire', email: 'c@example.fr', telephone: '0601020304' },
+    ]);
+
+    expect(resultat?.length).toBe(1);
+    expect(resultat?.[0].id).toBe(8);
+  });
+
+  it('réserve pour un patient : POST /api/secretariat/rendez-vous (SE5)', () => {
+    let resultat: RendezVous | undefined;
+    service
+      .reserverPourPatient({
+        patientId: 8,
+        medecinId: 10,
+        debut: '2027-01-11T08:00:00Z',
+        motif: 'Douleur abdominale',
+      })
+      .subscribe((rdv) => (resultat = rdv));
+
+    const requete = httpTesting.expectOne('/api/secretariat/rendez-vous');
+    expect(requete.request.method).toBe('POST');
+    expect(requete.request.body).toEqual({
+      patientId: 8,
+      medecinId: 10,
+      debut: '2027-01-11T08:00:00Z',
+      motif: 'Douleur abdominale',
+    });
+    requete.flush({ ...RDV, statut: 'RESERVE' });
+
+    expect(resultat?.statut).toBe('RESERVE');
   });
 
   it('change le statut : POST /api/secretariat/rendez-vous/{id}/statut (SE4)', () => {

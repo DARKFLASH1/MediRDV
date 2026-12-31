@@ -2,15 +2,19 @@ package com.medirdv.controller;
 
 import com.medirdv.dto.ChangerStatutRequest;
 import com.medirdv.dto.RendezVousResponse;
+import com.medirdv.dto.ReserverPourPatientRequest;
 import com.medirdv.dto.TableauJourResponse;
 import com.medirdv.exception.EchecAuthentification;
 import com.medirdv.security.UtilisateurConnecte;
 import com.medirdv.service.MarquageStatutService;
+import com.medirdv.service.ReservationService;
 import com.medirdv.service.TableauJourService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Actions du secrétariat sur les rendez-vous (SE1 à SE4, sprint S5).
+ * Actions du secrétariat sur les rendez-vous (SE1 à SE5, sprint S5).
  * La route est réservée au rôle SECRETAIRE ({@code /api/secretariat/**},
  * RG-12) : le secrétariat voit et fait évoluer les rendez-vous de tous les
  * médecins, mais rien d'autre.
@@ -29,18 +33,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/secretariat/rendez-vous")
 @Tag(name = "Secrétariat",
-		description = "Tableau du jour, arrivées, absences et changements de statut — "
-				+ "réservé au rôle SECRETAIRE (SE1 à SE4, RG-02, RG-04, RG-07, RG-12, RG-16)")
+		description = "Tableau du jour, réservation pour un patient, arrivées, absences et "
+				+ "changements de statut — réservé au rôle SECRETAIRE (SE1 à SE5, RG-02, "
+				+ "RG-04, RG-07, RG-12, RG-14 à RG-16)")
 public class SecretariatRendezVousController {
 
 	private final TableauJourService tableauService;
 
 	private final MarquageStatutService statutService;
 
+	private final ReservationService reservationService;
+
 	public SecretariatRendezVousController(TableauJourService tableauService,
-			MarquageStatutService statutService) {
+			MarquageStatutService statutService, ReservationService reservationService) {
 		this.tableauService = tableauService;
 		this.statutService = statutService;
+		this.reservationService = reservationService;
 	}
 
 	@GetMapping
@@ -117,5 +125,24 @@ public class SecretariatRendezVousController {
 			throw new EchecAuthentification("Authentification requise");
 		}
 		return statutService.changerStatut(connecte.id(), id, demande.statut());
+	}
+
+	@PostMapping
+	@Operation(summary = "Réserver un rendez-vous pour un patient",
+			description = "Crée un rendez-vous RESERVE au nom d'un patient choisi (SE5) : "
+					+ "même validation que la réservation par le patient (RG-14 motif, "
+					+ "RG-15 créneau, RG-01 / RG-03 chevauchements, RG-18 médecin actif) et "
+					+ "historisation avec la secrétaire comme auteur (RG-16). Le patient doit "
+					+ "exister en base : un patient sans compte n'est pas trouvable. Refusé "
+					+ "en 400 pour un champ manquant, en 404 patient ou médecin introuvable, "
+					+ "en 409 pour un créneau pris.")
+	public ResponseEntity<RendezVousResponse> reserverPourPatient(
+			@Valid @RequestBody ReserverPourPatientRequest demande,
+			@AuthenticationPrincipal UtilisateurConnecte connecte) {
+		if (connecte == null) {
+			throw new EchecAuthentification("Authentification requise");
+		}
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(reservationService.reserverPourPatient(connecte.id(), demande));
 	}
 }

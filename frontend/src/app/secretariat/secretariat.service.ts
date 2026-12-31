@@ -14,6 +14,24 @@ export interface TableauJour {
   rendezVous: RendezVous[];
 }
 
+/** Fiche courte d'un patient retrouvé par la recherche (SE5). */
+export interface PatientResume {
+  id: number;
+  nom: string;
+  prenom: string;
+  email: string;
+  telephone: string;
+}
+
+/** Demande de réservation pour un patient choisi (SE5). */
+export interface ReserverPourPatient {
+  patientId: number;
+  medecinId: number;
+  /** Début du créneau, instant UTC ISO-8601 (RG-13). */
+  debut: string;
+  motif: string;
+}
+
 /**
  * Tableau du jour de la clinique (SE1, sprint S5) : les rendez-vous de tous
  * les médecins, tels que les voit le secrétaire (RG-12). Les paramètres sont
@@ -75,5 +93,28 @@ export class SecretariatService {
    */
   changerStatut(id: number, statut: 'CONFIRME' | 'TERMINE' | 'ANNULE'): Observable<RendezVous> {
     return this.http.post<RendezVous>(`/api/secretariat/rendez-vous/${id}/statut`, { statut });
+  }
+
+  /**
+   * Recherche un patient par nom, prénom ou email (SE5, sprint S5) : la
+   * secrétaire retrouve l'appelant avant de réserver pour lui. Un patient
+   * sans compte n'est pas en base et n'apparaît pas. Refusé en 400 si le
+   * terme fait moins de 2 caractères (RG-12 : réponse sans donnée de compte).
+   */
+  rechercherPatients(recherche: string): Observable<PatientResume[]> {
+    return this.http.get<PatientResume[]>('/api/secretariat/patients', {
+      params: { recherche },
+    });
+  }
+
+  /**
+   * Réserve un créneau pour un patient choisi (SE5) : même validation que la
+   * réservation par le patient (RG-14 motif, RG-15 créneau, RG-01 / RG-03
+   * chevauchements, RG-18 médecin actif), historisé avec le secrétaire comme
+   * auteur (RG-16). Refusé en 404 patient ou médecin introuvable, en 409
+   * pour un créneau pris.
+   */
+  reserverPourPatient(demande: ReserverPourPatient): Observable<RendezVous> {
+    return this.http.post<RendezVous>('/api/secretariat/rendez-vous', demande);
   }
 }

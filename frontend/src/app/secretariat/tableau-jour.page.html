@@ -14,6 +14,15 @@
     <button mat-icon-button type="button" aria-label="Jour suivant" (click)="suivant()">›</button>
     <strong class="periode">{{ periode() }}</strong>
 
+    <a
+      mat-stroked-button
+      color="primary"
+      routerLink="/secretariat/reservation"
+      class="lien-reservation"
+    >
+      Réserver pour un patient
+    </a>
+
     <mat-form-field appearance="outline" class="filtre">
       <mat-label>Médecin</mat-label>
       <mat-select [formControl]="filtres.controls.medecinId" aria-label="Filtrer par médecin">
