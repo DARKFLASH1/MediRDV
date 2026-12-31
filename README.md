@@ -12,19 +12,19 @@ avec une CI verte.
 
 ## Statut
 
-Sprint **S4 — réservation terminé** : le patient recherche un médecin par
-spécialité ou par nom (page `/medecins`), consulte ses créneaux libres
-(page `/medecins/:id`) et réserve un créneau avec un motif (RG-01, RG-03,
-RG-14, RG-15). Les conflits de réservation sont empêchés au niveau de la
-base par les contraintes d'exclusion PostgreSQL (ADR 0001) et chaque
-création ou changement de statut est historisé (RG-16). Depuis la page
-`/mes-rendez-vous`, le patient retrouve ses rendez-vous à venir et passés
-en heure locale (RG-13), peut annuler ou reporter un rendez-vous jusqu'à
-2 h avant son début (RG-02, RG-04, RG-06) ; le report est atomique et les
-rendez-vous d'autrui restent inaccessibles (RG-12). Les sprints S1 à S3
-restent en place.
+Sprint **S5 — côté clinique terminé** : le médecin consulte son agenda par
+jour ou semaine (page `/agenda`) et clôture ses consultations ; le
+secrétariat dispose d'un tableau du jour avec filtres (page
+`/secretariat/jour`), marque les patients arrivés ou absents, change le
+statut d'un rendez-vous (CONFIRME, TERMINE, ANNULE) et réserve pour un
+patient qu'il retrouve par nom ou par email (page
+`/secretariat/reservation`). Les créneaux respectent RG-01, RG-03, RG-04,
+RG-07, RG-14 et RG-15, et chaque opération est historisée avec son auteur
+(RG-16) ; le secrétariat ne voit que ce que RG-12 l'autorise à voir. Les
+sprints S1 à S4 restent en place.
 
-Prochain sprint : **S5 — côté clinique**.
+Prochain sprint : **S6 — finitions** (rappel e-mail, export PDF, Swagger,
+données de démo, couverture de tests ≥ 70 %).
 
 Le détail du plan est dans [`docs/PLAN-DEVELOPPEMENT.md`](docs/PLAN-DEVELOPPEMENT.md).
 

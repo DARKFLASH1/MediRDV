@@ -3,6 +3,37 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 versioning au format [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.0] - 2026-12-31
+
+### Ajouté
+
+- **S5 — Côté clinique** :
+  - agenda du médecin par jour ou semaine
+    (`GET /api/medecins/me/agenda`, page `/agenda`, issues #19, PR #48) ;
+  - clôture d'une consultation par le médecin
+    (`POST /api/medecins/rendez-vous/{id}/cloture`, RG-04, issue #20,
+    PR #49) ;
+  - tableau du jour du secrétaire avec filtres médecin et statut
+    (`GET /api/secretariat/rendez-vous`, page `/secretariat/jour`,
+    RG-12, issue #21, PR #50) ;
+  - marquage d'un patient arrivé
+    (`POST /api/secretariat/rendez-vous/{id}/arrivee`, RG-04, RG-07,
+    RG-16, issue #22, PR #52) ;
+  - marquage d'un patient absent
+    (`POST /api/secretariat/rendez-vous/{id}/absence`, RG-04, RG-07,
+    RG-16, issue #23, PR #54) ;
+  - changement de statut par le secrétaire
+    (`POST /api/secretariat/rendez-vous/{id}/statut` : CONFIRME, TERMINE,
+    ANNULE ; RG-04, RG-02 sans limite pour la secrétaire, issue #24,
+    PR #56) ;
+  - réservation pour un patient par le secrétaire : recherche du patient
+    par nom, prénom ou email (`GET /api/secretariat/patients?recherche=`,
+    un patient sans compte n'est pas trouvé), réservation
+    (`POST /api/secretariat/rendez-vous`) avec les mêmes contrôles que le
+    patient (RG-01, RG-03, RG-14, RG-15) et historisation avec la
+    secrétaire comme auteur (RG-16) ; page `/secretariat/reservation`
+    (issue #25, PR #58).
+
 ## [0.4.0] - 2026-12-30
 
 ### Ajouté
