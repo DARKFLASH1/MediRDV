@@ -1,0 +1,79 @@
+<section class="tableau-jour">
+  <header class="entete">
+    <h1>Tableau du jour</h1>
+    <span class="fuseau" role="note">Heures affichées en {{ fuseau() }}</span>
+  </header>
+
+  <div class="barre-outils">
+    <button mat-stroked-button type="button" (click)="aujourdhui()" [disabled]="chargement()">
+      Aujourd'hui
+    </button>
+    <button mat-icon-button type="button" aria-label="Jour précédent" (click)="precedent()">
+      ‹
+    </button>
+    <button mat-icon-button type="button" aria-label="Jour suivant" (click)="suivant()">›</button>
+    <strong class="periode">{{ periode() }}</strong>
+
+    <mat-form-field appearance="outline" class="filtre">
+      <mat-label>Médecin</mat-label>
+      <mat-select [formControl]="filtres.controls.medecinId" aria-label="Filtrer par médecin">
+        <mat-option value="">Tous les médecins</mat-option>
+        @for (medecin of listeMedecins(); track medecin.id) {
+          <mat-option [value]="medecin.id">Dr {{ medecin.prenom }} {{ medecin.nom }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filtre">
+      <mat-label>Statut</mat-label>
+      <mat-select [formControl]="filtres.controls.statut" aria-label="Filtrer par statut">
+        <mat-option value="">Tous les statuts</mat-option>
+        @for (statut of STATUTS; track statut) {
+          <mat-option [value]="statut">{{ libelleStatut(statut) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  @if (erreur(); as message) {
+    <p class="erreur" role="alert">{{ message }}</p>
+  } @else if (tableau(); as d) {
+    <p class="resume" role="status">
+      {{ nbRendezVous() }} rendez-vous — filtres par médecin et par statut
+    </p>
+
+    @if (d.rendezVous.length === 0) {
+      <p class="vide">Aucun rendez-vous ce jour-là.</p>
+    } @else {
+      <table class="liste">
+        <thead>
+          <tr>
+            <th scope="col">Heure</th>
+            <th scope="col">Patient</th>
+            <th scope="col">Téléphone</th>
+            <th scope="col">Médecin</th>
+            <th scope="col">Motif</th>
+            <th scope="col">Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (rdv of d.rendezVous; track rdv.id) {
+            <tr [class]="'statut-' + rdv.statut.toLowerCase()">
+              <td class="heure">{{ plageHoraire(rdv) }}</td>
+              <td class="patient">{{ rdv.prenomPatient }} {{ rdv.nomPatient }}</td>
+              <td class="telephone">{{ rdv.telephonePatient }}</td>
+              <td>
+                <span class="medecin">Dr {{ rdv.prenomMedecin }} {{ rdv.nomMedecin }}</span>
+                <span class="specialite">{{ rdv.specialite }}</span>
+              </td>
+              <td class="motif">{{ rdv.motif }}</td>
+              <td>
+                <app-badge-statut [statut]="rdv.statut" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>

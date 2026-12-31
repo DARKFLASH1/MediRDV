@@ -62,6 +62,24 @@ public interface RendezVousRepository extends JpaRepository<RendezVous, Long> {
 			@Param("statuts") Collection<StatutRendezVous> statuts);
 
 	/**
+	 * Tous les rendez-vous recouvrant la fenêtre demandée, tous statuts
+	 * confondus, pour le tableau du jour du secrétariat (SE1). Le filtre
+	 * médecin est optionnel ({@code null} = tous les médecins, RG-12 : le
+	 * secrétariat gère leurs rendez-vous) ; les relations nécessaires au DTO
+	 * sont chargées en une seule requête (open-in-view désactivé).
+	 */
+	@Query("SELECT r FROM RendezVous r "
+			+ "JOIN FETCH r.medecin m JOIN FETCH m.utilisateur "
+			+ "JOIN FETCH m.specialite "
+			+ "JOIN FETCH r.patient p JOIN FETCH p.utilisateur "
+			+ "WHERE r.debut < :fin AND r.fin > :debut "
+			+ "AND (:medecinId IS NULL OR m.id = :medecinId) "
+			+ "AND r.statut IN :statuts ORDER BY r.debut")
+	List<RendezVous> trouverDuJourEntre(@Param("debut") Instant debut, @Param("fin") Instant fin,
+			@Param("statuts") Collection<StatutRendezVous> statuts,
+			@Param("medecinId") Long medecinId);
+
+	/**
 	 * Tous les rendez-vous d'un patient (P7, RG-12), avec le médecin, sa
 	 * spécialité et son compte, ainsi que le patient et son compte déjà
 	 * chargés : la réponse DTO peut être construite hors session JPA

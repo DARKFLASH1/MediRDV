@@ -1,0 +1,113 @@
+.tableau-jour {
+  max-width: 84rem;
+  margin: 0 auto;
+}
+
+.entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+
+  h1 {
+    font: var(--mat-sys-headline-small);
+    margin: 0;
+  }
+
+  .fuseau {
+    color: #5f6368;
+    font-size: 0.85rem;
+    margin: 0;
+  }
+}
+
+.barre-outils {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+
+  .periode {
+    margin: 0 0.5rem;
+  }
+
+  .filtre {
+    margin-left: 0.5rem;
+    width: 14rem;
+  }
+}
+
+.resume {
+  color: #5f6368;
+  font-size: 0.85rem;
+}
+
+.erreur {
+  color: #b00020;
+}
+
+.vide {
+  color: #5f6368;
+  padding: 2rem 0;
+  text-align: center;
+}
+
+.liste {
+  background: #fff;
+  border: 1px solid #e0e3e7;
+  border-collapse: collapse;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  width: 100%;
+
+  th,
+  td {
+    border-bottom: 1px solid #e0e3e7;
+    padding: 0.65rem 0.85rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f5f7fa;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .heure {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .telephone {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .medecin {
+    display: block;
+  }
+
+  .specialite {
+    color: #5f6368;
+    display: block;
+    font-size: 0.8rem;
+  }
+
+  .motif {
+    max-width: 22rem;
+  }
+
+  // Repère visuel discret par statut, sans remplacer le badge.
+  tr.statut-annule td.heure,
+  tr.statut-absent td.heure {
+    color: #b00020;
+  }
+}
