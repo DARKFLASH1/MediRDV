@@ -16,6 +16,7 @@ import com.medirdv.config.CliniqueProperties;
 import com.medirdv.config.ReservationProperties;
 import com.medirdv.dto.CreerRendezVousRequest;
 import com.medirdv.dto.ReporterRendezVousRequest;
+import com.medirdv.dto.ReserverPourPatientRequest;
 import com.medirdv.entity.Disponibilite;
 import com.medirdv.entity.HistoriqueStatut;
 import com.medirdv.entity.Medecin;
@@ -33,6 +34,7 @@ import com.medirdv.repository.HistoriqueStatutRepository;
 import com.medirdv.repository.MedecinRepository;
 import com.medirdv.repository.PatientRepository;
 import com.medirdv.repository.RendezVousRepository;
+import com.medirdv.repository.UtilisateurRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -81,6 +83,9 @@ class ReservationServiceTest {
 	@Mock
 	private HistoriqueStatutRepository historique;
 
+	@Mock
+	private UtilisateurRepository utilisateurs;
+
 	private ReservationService service;
 	private Medecin medecin;
 	private Patient patient;
@@ -88,7 +93,8 @@ class ReservationServiceTest {
 	@BeforeEach
 	void initialiser() {
 		service = new ReservationService(medecins, patients, disponibilites, rendezVous, historique,
-				new CliniqueProperties("Europe/Paris"), new ReservationProperties(56, 2), HORLOGE);
+				utilisateurs, new CliniqueProperties("Europe/Paris"),
+				new ReservationProperties(56, 2), HORLOGE);
 
 		var compteMedecin = new Utilisateur("karim@example.fr", "$2a$hash", "Benali", "Karim",
 				RoleUtilisateur.MEDECIN, true, false);
@@ -655,5 +661,80 @@ class ReservationServiceTest {
 		assertThatThrownBy(() -> service.consulter(999L, 42L))
 				.isInstanceOf(RessourceIntrouvable.class)
 				.hasMessageContaining("Rendez-vous introuvable");
+	}
+
+	// ---------------------------------------------------------------------
+	// SE5 : réservation pour un patient par le secrétariat
+	// ---------------------------------------------------------------------
+
+	private static final long SECRETAIRE_ID = 77L;
+
+	private static ReserverPourPatientRequest demandeSecrtaire(String debut, String motif) {
+		return new ReserverPourPatientRequest(PATIENT_ID, MEDECIN_ID, Instant.parse(debut), motif);
+	}
+
+	private Utilisateur stubSecretaire() {
+		var secretaire = new Utilisateur("secretariat@example.fr", "$2a$hash", "Secur", "Taire",
+				RoleUtilisateur.SECRETAIRE, true, false);
+		ReflectionTestUtils.setField(secretaire, "id", SECRETAIRE_ID);
+		given(utilisateurs.findById(SECRETAIRE_ID)).willReturn(Optional.of(secretaire));
+		return secretaire;
+	}
+
+	@Test
+	void uneSecretaireReservePourUnPatientEtHistoriciseAvecSonIdentite() {
+		stubMedecinEtPatient();
+		stubPlageLundiMatin();
+		var secretaire = stubSecretaire();
+		given(rendezVous.existeChevauchementMedecin(eq(MEDECIN_ID), any(), any(), anyCollection()))
+				.willReturn(false);
+		given(rendezVous.existeChevauchementPatient(eq(PATIENT_ID), any(), any(), anyCollection()))
+				.willReturn(false);
+
+		// SE5 : la secrétaire réserve pour le patient qui appelle.
+		var reponse = service.reserverPourPatient(SECRETAIRE_ID,
+				demandeSecrtaire("2027-01-04T08:00:00Z", "  Douleur abdominale  "));
+
+		assertThat(reponse.statut()).isEqualTo("RESERVE");
+		assertThat(reponse.patientId()).isEqualTo(PATIENT_ID);
+		assertThat(reponse.motif()).isEqualTo("Douleur abdominale");
+
+		var capteurRdv = ArgumentCaptor.forClass(RendezVous.class);
+		verify(rendezVous).saveAndFlush(capteurRdv.capture());
+		assertThat(capteurRdv.getValue().getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+
+		// RG-16 : la création est historisée avec la secrétaire comme auteur,
+		// pas le patient.
+		var capteurHistorique = ArgumentCaptor.forClass(HistoriqueStatut.class);
+		verify(historique).save(capteurHistorique.capture());
+		var ligne = capteurHistorique.getValue();
+		assertThat(ligne.getAncienStatut()).isNull();
+		assertThat(ligne.getNouveauStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		assertThat(ligne.getAuteur()).isSameAs(secretaire);
+	}
+
+	@Test
+	void refuseLaReservationDuSecretairePourUnPatientInconnu() {
+		// Point ouvert 3 : un patient sans compte n'est pas en base.
+		given(medecins.findById(MEDECIN_ID)).willReturn(Optional.of(medecin));
+		given(patients.findById(PATIENT_ID)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.reserverPourPatient(SECRETAIRE_ID,
+				demandeSecrtaire("2027-01-04T08:00:00Z", "Contrôle")))
+				.isInstanceOf(RessourceIntrouvable.class)
+				.hasMessageContaining("Patient introuvable");
+
+		verifyNoInteractions(rendezVous, historique);
+	}
+
+	@Test
+	void refuseLaReservationDuSecretaireSansMotif() {
+		// RG-14 : mêmes contrôles que la réservation par le patient — le motif
+		// est vérifié avant tout accès base.
+		assertThatThrownBy(() -> service.reserverPourPatient(SECRETAIRE_ID,
+				demandeSecrtaire("2027-01-04T08:00:00Z", "   ")))
+				.satisfies(e -> verifieRegle(e, "RG-14"));
+
+		verifyNoInteractions(medecins, patients, rendezVous, historique);
 	}
 }

@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { MedecinResume, MedecinService } from '../medecin/medecin.service';
 import { BadgeStatut } from '../rendezvous/badge-statut';
 import { DialogueConfirmation } from '../rendezvous/dialogue-confirmation';
@@ -22,7 +23,14 @@ import { SecretariatService, TableauJour } from './secretariat.service';
  */
 @Component({
   selector: 'app-tableau-jour',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatSelectModule, BadgeStatut],
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    BadgeStatut,
+    RouterLink,
+  ],
   templateUrl: './tableau-jour.page.html',
   styleUrl: './tableau-jour.page.scss',
 })
