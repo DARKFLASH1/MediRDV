@@ -37,4 +37,14 @@ export class AgendaMedecinService {
     }
     return this.http.get<AgendaMedecin>('/api/medecin/agenda', { params });
   }
+
+  /**
+   * Clôture la consultation d'un rendez-vous ARRIVE (M3, sprint S5) :
+   * le serveur passe le rendez-vous à TERMINE et historise le changement
+   * (RG-04, RG-16). Refusé pour un autre statut (400, RG-04) ou le
+   * rendez-vous d'un autre médecin (404, RG-12).
+   */
+  terminer(id: number): Observable<RendezVous> {
+    return this.http.post<RendezVous>(`/api/medecin/rendez-vous/${id}/terminer`, null);
+  }
 }

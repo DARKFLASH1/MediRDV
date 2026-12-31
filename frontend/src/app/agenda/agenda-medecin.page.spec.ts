@@ -102,8 +102,78 @@ describe('AgendaMedecinPage', () => {
     expect(panneau.textContent).toContain('Contrôle annuel');
     expect(panneau.textContent).toContain('Arrivé');
     expect(panneau.textContent).toContain('10:00'); // 09:00Z = 10:00 Paris
-    // M3 n'est pas encore implémenté dans cette issue : pas de bouton Terminer.
-    expect(panneau.querySelectorAll('button').length).toBe(1);
+    // M3 : sur un rendez-vous ARRIVE, le panneau propose « Terminé »
+    // en plus du bouton Fermer.
+    expect(panneau.querySelectorAll('button').length).toBe(2);
+    expect(panneau.textContent).toContain('Terminé');
+  });
+
+  it("masque le bouton « Terminé » sur un rendez-vous qui n'est pas ARRIVE (M3)", async () => {
+    const fixture = await ouvrir();
+    const element = fixture.nativeElement as HTMLElement;
+
+    (element.querySelector('.bloc.statut-confirme') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const panneau = element.querySelector('.panneau') as HTMLElement;
+    expect(panneau.textContent).toContain('Aïcha Diallo');
+    expect(panneau.querySelectorAll('button').length).toBe(1); // Fermer seulement
+    expect(panneau.textContent).not.toContain('Terminé');
+  });
+
+  it("clôture un rendez-vous ARRIVE puis recharge l'agenda (M3)", async () => {
+    const fixture = await ouvrir();
+    const element = fixture.nativeElement as HTMLElement;
+
+    (element.querySelector('.bloc.statut-arrive') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const boutonTerminer = Array.from(
+      (element.querySelector('.panneau') as HTMLElement).querySelectorAll('button'),
+    ).find((b) => b.textContent?.includes('Terminé')) as HTMLButtonElement;
+    boutonTerminer.click();
+    fixture.detectChanges();
+
+    // POST de clôture, puis rechargement de la période affichée.
+    httpTesting
+      .expectOne('/api/medecin/rendez-vous/2/terminer')
+      .flush({ ...RDV_ARRIVE, statut: 'TERMINE' });
+    httpTesting
+      .expectOne('/api/medecin/agenda?date=2027-01-04&vue=SEMAINE')
+      .flush({ ...AGENDA, rendezVous: [RDV_CONFIRME] });
+    fixture.detectChanges();
+
+    // Le rendez-vous terminé n'est plus actif : plus de panneau, un seul bloc.
+    expect(element.querySelector('.panneau')).toBeNull();
+    expect(element.querySelectorAll('.bloc').length).toBe(1);
+    expect(element.textContent).not.toContain('Lucas Moreau');
+  });
+
+  it('affiche le message du serveur si la clôture est refusée (M3, RG-04)', async () => {
+    const fixture = await ouvrir();
+    const element = fixture.nativeElement as HTMLElement;
+
+    (element.querySelector('.bloc.statut-arrive') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const boutonTerminer = Array.from(
+      (element.querySelector('.panneau') as HTMLElement).querySelectorAll('button'),
+    ).find((b) => b.textContent?.includes('Terminé')) as HTMLButtonElement;
+    boutonTerminer.click();
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne('/api/medecin/rendez-vous/2/terminer')
+      .flush(
+        { message: 'Seul un rendez-vous ARRIVE peut être terminé (statut actuel : CONFIRME)' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    const panneau = element.querySelector('.panneau') as HTMLElement;
+    expect(panneau.textContent).toContain('Seul un rendez-vous ARRIVE peut être terminé');
+    // Pas de rechargement en cas de refus : le panneau reste ouvert.
+    httpTesting.expectNone('/api/medecin/agenda?date=2027-01-04&vue=SEMAINE');
   });
 
   it('bascule en vue Jour et navigue dans les jours avec les appels attendus', async () => {

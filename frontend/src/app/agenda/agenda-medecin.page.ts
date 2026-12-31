@@ -36,6 +36,8 @@ export class AgendaMedecinPage implements OnInit {
   readonly chargement = signal(false);
   readonly vue = signal<VueAgenda>('SEMAINE');
   readonly selection = signal<RendezVous | null>(null);
+  readonly actionEnCours = signal(false);
+  readonly erreurAction = signal<string | null>(null);
 
   readonly fuseau = computed(() => this.agenda()?.fuseau ?? 'Europe/Paris');
   readonly jours = computed(() => {
@@ -108,11 +110,38 @@ export class AgendaMedecinPage implements OnInit {
   }
 
   selectionner(rdv: RendezVous): void {
+    this.erreurAction.set(null);
     this.selection.set(rdv);
   }
 
   fermerPanneau(): void {
+    this.erreurAction.set(null);
     this.selection.set(null);
+  }
+
+  /**
+   * Clôture la consultation d'un rendez-vous ARRIVE (M3, RG-04, RG-16) :
+   * le rendez-vous TERMINE n'est plus actif, le rechargement le retire de la
+   * grille et referme le panneau. Le serveur reste seul juge des règles.
+   */
+  terminer(rdv: RendezVous): void {
+    if (this.actionEnCours()) {
+      return;
+    }
+    this.actionEnCours.set(true);
+    this.erreurAction.set(null);
+    this.agendaService.terminer(rdv.id).subscribe({
+      next: () => {
+        this.actionEnCours.set(false);
+        this.charger(this.agenda()?.dateDebut, this.vue());
+      },
+      error: (reponse) => {
+        this.actionEnCours.set(false);
+        this.erreurAction.set(
+          reponse?.error?.message ?? 'Impossible de clôturer cette consultation, réessayez.',
+        );
+      },
+    });
   }
 
   estAujourdhui(date: string): boolean {
