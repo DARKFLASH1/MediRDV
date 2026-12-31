@@ -11,6 +11,7 @@ import { MedecinProfilPage } from './medecins/medecin-profil.page';
 import { MedecinsPage } from './medecins/medecins.page';
 import { MotDePassePage } from './mot-de-passe/mot-de-passe.page';
 import { MesRendezVousPage } from './rendezvous/mes-rendez-vous.page';
+import { TableauJourPage } from './secretariat/tableau-jour.page';
 
 export const routes: Routes = [
   // Pages publiques.
@@ -36,6 +37,19 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'agenda', pathMatch: 'full' },
       { path: 'agenda', component: AgendaMedecinPage },
+    ],
+  },
+
+  // Espace secrétaire (S5) : layout du personnel partagé, tableau du jour
+  // (SE1) — le serveur exige le rôle SECRETAIRE sur /api/secretariat/**.
+  {
+    path: 'secretariat',
+    component: LayoutPersonnel,
+    canActivate: [gardeConnexion],
+    data: { roles: ['SECRETAIRE'] },
+    children: [
+      { path: '', redirectTo: 'jour', pathMatch: 'full' },
+      { path: 'jour', component: TableauJourPage },
     ],
   },
 

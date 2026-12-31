@@ -83,6 +83,10 @@ public class SecurityConfig {
 								// le service ne manipule que SES plages, l'identifiant
 								// venant du jeton.
 								.requestMatchers("/api/medecin/**").hasRole("MEDECIN")
+								// Réservé au secrétariat (RG-12, issue SE1) : le
+								// tableau du jour couvre tous les médecins, mais
+								// reste interdit aux autres rôles.
+								.requestMatchers("/api/secretariat/**").hasRole("SECRETAIRE")
 								// Rendez-vous réservés au patient (P4, RG-12) : le
 								// patient ne manipule que SES rendez-vous, son
 								// identifiant venant du jeton.
