@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -170,7 +171,7 @@ public class MarquageStatutService {
 		}
 		StatutRendezVous cible;
 		try {
-			cible = StatutRendezVous.valueOf(statutDemande.trim().toUpperCase());
+			cible = StatutRendezVous.valueOf(statutDemande.trim().toUpperCase(Locale.ROOT));
 		}
 		catch (IllegalArgumentException e) {
 			throw new ExceptionMetier(null,
