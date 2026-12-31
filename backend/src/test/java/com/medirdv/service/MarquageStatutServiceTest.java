@@ -228,6 +228,22 @@ class MarquageStatutServiceTest {
 	}
 
 	@Test
+	void refuseUneAbsenceExactementAheureDebut() {
+		// RG-07 : « après l'heure de début » est strict — à l'heure pile, refus.
+		var rdv = rdv(StatutRendezVous.RESERVE, Instant.parse("2027-01-06T07:00:00Z"));
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.marquerAbsent(SECRETAIRE_ID, RDV_ID))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining("heure de début")
+				.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle())
+						.isEqualTo("RG-07"));
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		verify(historique, never()).save(any());
+	}
+
+	@Test
 	void refuseUneAbsenceDUnAutreJour() {
 		// RG-07 : le lendemain de l'horloge, même heure dépassée.
 		var rdv = rdv(StatutRendezVous.RESERVE, Instant.parse("2027-01-07T06:00:00Z"));

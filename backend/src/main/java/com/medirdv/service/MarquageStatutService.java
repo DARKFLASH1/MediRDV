@@ -33,6 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
  * - RG-12 : le secrétariat agit sur les rendez-vous de <strong>tous</strong>
  *   les médecins — il n'y a donc pas de filtre par médecin ici.
  *
+ * Les contrôles sont pris dans cet ordre : RG-04 (statut), puis RG-07 (jour,
+ * puis heure de début pour l'absence) — un rendez-vous d'un autre statut est
+ * refusé même s'il est aussi d'un autre jour.
+ *
  * Le verrouillage optimiste ({@code @Version} sur {@code RendezVous}) tranche
  * le cas où deux actions toucheraient le même rendez-vous en même temps.
  */

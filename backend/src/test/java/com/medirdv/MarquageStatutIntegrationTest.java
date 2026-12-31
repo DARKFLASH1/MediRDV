@@ -276,10 +276,28 @@ class MarquageStatutIntegrationTest {
 	}
 
 	@Test
+	void unRendezVousConfirmeDuJourPasseEgalementAAbsent() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		// RG-04 : la confirmation est facultative, les deux états donnent ABSENT.
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				LocalTime.of(0, 0), "CONFIRME", cleUnique("MarquageMotifAbsenceConfirme"));
+
+		var reponse = marquerAbsent(jeton(creerSecretaire()), rdv);
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(statutEnBase(rdv)).isEqualTo("ABSENT");
+	}
+
+	@Test
 	void uneAbsenceAvantLheureDebutEstRefuseeEn400() {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
-		// Le dernier instant de la journée : l'heure de début n'est pas atteinte.
+		// Le dernier instant de la journée : l'heure de début n'est pas atteinte,
+		// quelle que soit l'heure d'exécution du test (une heure fixe du type
+		// 22:00 le serait déjà 2 h sur 24). Le rendez-vous n'appartient qu'à ce
+		// patient et ce médecin : le débordement sur le lendemain ne heurte
+		// personne.
 		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
 				LocalTime.MAX, "CONFIRME", cleUnique("MarquageMotifAvantHeure"));
 
