@@ -18,10 +18,11 @@ démarche DevOps (CI, tests, Docker, documentation).
   milestone S3 clôturée
 - Sprint **S4 (réservation) terminé** : PR #42 à #46 fusionnées, tag `v0.4.0`,
   milestone S4 clôturée
-- Sprint **S5 (côté clinique) en cours** : issues #19 (agenda du médecin), #20 (clôture de
+- Sprint **S5 (côté clinique) terminé** : issues #19 (agenda du médecin), #20 (clôture de
   consultation), #21 (tableau du jour du secrétaire), #22 (marquage d'un patient arrivé),
-  #23 (marquage d'un patient absent) et #24 (changement de statut) fusionnées via
-  PR #48 à #50, #52, #54 et #56, issue #25 ouverte
+  #23 (marquage d'un patient absent), #24 (changement de statut) et #25 (réservation pour
+  un patient) fusionnées via PR #48 à #50, #52, #54, #56 et #58, tag `v0.5.0`,
+  milestone S5 clôturée
 - Fait (S0) : plan, user stories et règles métier (`docs/user-stories.md`), modèle de données
   (`docs/modele-donnees.md`), ADR 0001 acceptée, maquettes (`docs/maquettes/`), backlog GitHub
   (issues #2 à #25, milestones S1 à S6, Project « MediRDV » en Kanban)
@@ -47,8 +48,13 @@ démarche DevOps (CI, tests, Docker, documentation).
   (`POST /api/secretariat/rendez-vous/{id}/arrivee`, RG-04/07/16) (#22), marquage d'un patient
   absent (`POST /api/secretariat/rendez-vous/{id}/absence`, RG-04/07/16) (#23), changement de
   statut (`POST /api/secretariat/rendez-vous/{id}/statut` : CONFIRME / TERMINE / ANNULE,
-  RG-04, RG-02 sans limite pour la secrétaire, RG-16) (#24)
-- Prochaine étape : sprint **S5 — côté clinique** (issue #25 ; #19 à #24 déjà fusionnées)
+  RG-04, RG-02 sans limite pour la secrétaire, RG-16) (#24), réservation pour un patient
+  choisi par la secrétaire (`GET /api/secretariat/patients?recherche=` par nom ou email,
+  `POST /api/secretariat/rendez-vous` : mêmes contrôles RG-01/03/14/15 que le patient,
+  auteur d'historique = secrétaire RG-16, page `/secretariat/reservation`, point ouvert 3 :
+  un patient sans compte n'est pas trouvé) (#25)
+- Prochaine étape : sprint **S6 — finitions** (rappel e-mail planifié, export PDF, Swagger,
+  données de démo, captures et schéma dans le README, couverture ≥ 70 %) — issues à créer
 
 ## Stack
 
