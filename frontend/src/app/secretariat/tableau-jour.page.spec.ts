@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { RendezVous } from '../rendezvous/rendez-vous.service';
 import { TableauJourPage } from './tableau-jour.page';
@@ -53,6 +55,18 @@ describe('TableauJourPage', () => {
     motif: 'Douleur abdominale',
   };
 
+  const RDV_ARRIVE: RendezVous = {
+    ...RDV_CONFIRME,
+    id: 4,
+    statut: 'ARRIVE',
+  };
+
+  const RDV_TERMINE: RendezVous = {
+    ...RDV_CONFIRME,
+    id: 5,
+    statut: 'TERMINE',
+  };
+
   const TABLEAU: TableauJour = {
     fuseau: 'Europe/Paris',
     date: '2027-01-04',
@@ -72,12 +86,35 @@ describe('TableauJourPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TableauJourPage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        // Fermeture des dialogues sans animation (microtâches) dans les tests.
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
+      ],
     }).compileComponents();
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    TestBed.inject(MatDialog).closeAll();
+    httpTesting.verify();
+  });
+
+  /** Laisse la fermeture du dialogue MatDialog (microtâches) se terminer. */
+  async function apresFermetureDialogue(fixture: { detectChanges(): void }) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+  }
+
+  function boutonTexte(racine: ParentNode, texte: string): HTMLButtonElement {
+    const bouton = Array.from(racine.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes(texte),
+    ) as HTMLButtonElement | undefined;
+    expect(bouton).toBeTruthy();
+    return bouton as HTMLButtonElement;
+  }
 
   function ouvrir(tableau: TableauJour = TABLEAU) {
     const fixture = TestBed.createComponent(TableauJourPage);
@@ -338,6 +375,159 @@ describe('TableauJourPage', () => {
       "L'absence ne peut être marquée qu'après l'heure de début du rendez-vous",
     );
     // Aucun rechargement en cas de refus : la ligne reste Réservé.
+    httpTesting.expectNone((r) => r.url === '/api/secretariat/rendez-vous');
+    expect(element.querySelectorAll('.badge.statut-reserve').length).toBe(1);
+  });
+
+  it('propose les actions SE4 selon le statut : Confirmer, Terminer, Annuler (RG-04)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [RDV_RESERVE, RDV_CONFIRME, RDV_ARRIVE, RDV_TERMINE],
+    });
+    const lignes = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr');
+
+    // RESERVE : les deux actions de marquage plus confirmation et annulation.
+    expect(lignes[0].textContent).toContain('Arrivé');
+    expect(lignes[0].textContent).toContain('Confirmer');
+    expect(lignes[0].textContent).toContain('Annuler');
+    // CONFIRME : déjà confirmé, pas de bouton « Confirmer ».
+    expect(lignes[1].textContent).toContain('Annuler');
+    expect(lignes[1].textContent).not.toContain('Confirmer');
+    // ARRIVE : seule la clôture reste possible (le badge lui-même dit « Arrivé »).
+    expect(lignes[2].textContent).not.toContain('Annuler');
+    expect(lignes[2].textContent).not.toContain('Absent');
+    const boutonsArrive = lignes[2].querySelectorAll('button');
+    expect(boutonsArrive.length).toBe(1);
+    expect(boutonsArrive[0].textContent).toContain('Terminer');
+    // TERMINE : état final, aucune action.
+    expect(lignes[3].querySelectorAll('button').length).toBe(0);
+  });
+
+  it('confirme un rendez-vous réservé puis recharge le tableau (SE4, RG-16)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE }],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    bouton(fixture, 'Confirmer').click();
+    fixture.detectChanges();
+
+    const requete = httpTesting.expectOne('/api/secretariat/rendez-vous/3/statut');
+    expect(requete.request.method).toBe('POST');
+    expect(requete.request.body).toEqual({ statut: 'CONFIRME' });
+    requete.flush({ ...RDV_RESERVE, statut: 'CONFIRME' });
+    httpTesting.expectOne('/api/secretariat/rendez-vous').flush({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE, statut: 'CONFIRME' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.badge.statut-confirme').length).toBe(1);
+    expect(element.textContent).not.toContain('Impossible');
+  });
+
+  it('termine un rendez-vous arrivé puis recharge le tableau (SE4, RG-16)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_ARRIVE }],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    bouton(fixture, 'Terminer').click();
+    fixture.detectChanges();
+
+    const requete = httpTesting.expectOne('/api/secretariat/rendez-vous/4/statut');
+    expect(requete.request.body).toEqual({ statut: 'TERMINE' });
+    requete.flush({ ...RDV_ARRIVE, statut: 'TERMINE' });
+    httpTesting.expectOne('/api/secretariat/rendez-vous').flush({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_ARRIVE, statut: 'TERMINE' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.badge.statut-termine').length).toBe(1);
+  });
+
+  it('annule un rendez-vous après confirmation du dialogue puis recharge (SE4, RG-16)', async () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE }],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    bouton(fixture, 'Annuler').click();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Annuler ce rendez-vous ?');
+    expect(document.body.textContent).toContain('Garder le rendez-vous');
+    boutonTexte(document.body, 'Oui, annuler').click();
+    await apresFermetureDialogue(fixture);
+
+    const requete = httpTesting.expectOne('/api/secretariat/rendez-vous/3/statut');
+    expect(requete.request.body).toEqual({ statut: 'ANNULE' });
+    requete.flush({ ...RDV_RESERVE, statut: 'ANNULE' });
+    httpTesting.expectOne('/api/secretariat/rendez-vous').flush({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE, statut: 'ANNULE' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.badge.statut-annule').length).toBe(1);
+  });
+
+  it('ne fait rien quand l’annulation est refusée dans le dialogue (SE4)', async () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE }],
+    });
+
+    bouton(fixture, 'Annuler').click();
+    fixture.detectChanges();
+
+    boutonTexte(document.body, 'Garder le rendez-vous').click();
+    await apresFermetureDialogue(fixture);
+
+    // Aucun appel serveur : le rendez-vous reste réservé.
+    httpTesting.expectNone(
+      (r) =>
+        r.url === '/api/secretariat/rendez-vous/3/statut' ||
+        r.url === '/api/secretariat/rendez-vous',
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.badge.statut-reserve').length,
+    ).toBe(1);
+  });
+
+  it('affiche le refus du serveur pour une transition interdite sans recharger (SE4, RG-04)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE }],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    bouton(fixture, 'Confirmer').click();
+    fixture.detectChanges();
+
+    httpTesting.expectOne('/api/secretariat/rendez-vous/3/statut').flush(
+      {
+        message:
+          'Transition interdite : RESERVE → TERMINE. Depuis RESERVE, les statuts autorisés sont : CONFIRME, ARRIVE, ANNULE, ABSENT',
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Transition interdite : RESERVE → TERMINE');
     httpTesting.expectNone((r) => r.url === '/api/secretariat/rendez-vous');
     expect(element.querySelectorAll('.badge.statut-reserve').length).toBe(1);
   });

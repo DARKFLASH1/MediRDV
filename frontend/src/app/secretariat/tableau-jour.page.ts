@@ -2,20 +2,23 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MedecinResume, MedecinService } from '../medecin/medecin.service';
 import { BadgeStatut } from '../rendezvous/badge-statut';
+import { DialogueConfirmation } from '../rendezvous/dialogue-confirmation';
 import { RendezVous } from '../rendezvous/rendez-vous.service';
 import { libelleStatut, StatutRendezVous } from '../rendezvous/statut-rendez-vous';
 import { SecretariatService, TableauJour } from './secretariat.service';
 
 /**
- * Tableau du jour du secrétariat (SE1 à SE3, sprint S5) : les rendez-vous de
+ * Tableau du jour du secrétariat (SE1 à SE4, sprint S5) : les rendez-vous de
  * tous les médecins, triés par heure, avec un filtre par médecin et par
- * statut, et les actions d'arrivée et d'absence. Les instants UTC du serveur
- * sont affichés dans le fuseau de la clinique (RG-13) et le serveur reste
- * seul juge des rôles (RG-12).
+ * statut, et les actions d'arrivée, d'absence puis de changement de statut
+ * (confirmer, terminer, annuler). Les instants UTC du serveur sont affichés
+ * dans le fuseau de la clinique (RG-13) et le serveur reste seul juge des
+ * rôles (RG-12) et des transitions (RG-04).
  */
 @Component({
   selector: 'app-tableau-jour',
@@ -26,6 +29,7 @@ import { SecretariatService, TableauJour } from './secretariat.service';
 export class TableauJourPage implements OnInit {
   private readonly secretariat = inject(SecretariatService);
   private readonly medecinService = inject(MedecinService);
+  private readonly dialogue = inject(MatDialog);
 
   readonly tableau = signal<TableauJour | null>(null);
   readonly erreur = signal<string | null>(null);
@@ -117,24 +121,74 @@ export class TableauJourPage implements OnInit {
    * serveur s'affiche sans modifier la ligne.
    */
   marquerArrive(rdv: RendezVous): void {
-    this.appelerMarquage(
+    this.appelerAction(
       rdv,
-      'arrivee',
+      () => this.secretariat.marquerArrive(rdv.id),
       'Impossible de marquer ce patient comme arrivé, réessayez.',
     );
   }
 
   marquerAbsent(rdv: RendezVous): void {
-    this.appelerMarquage(
+    this.appelerAction(
       rdv,
-      'absence',
+      () => this.secretariat.marquerAbsent(rdv.id),
       'Impossible de marquer ce patient comme absent, réessayez.',
     );
   }
 
-  private appelerMarquage(
+  /**
+   * Confirme un rendez-vous réservé (SE4, RG-04 : RESERVE → CONFIRME) :
+   * le tableau est rechargé, un refus du serveur s'affiche sans modifier la
+   * ligne.
+   */
+  confirmer(rdv: RendezVous): void {
+    this.appelerAction(
+      rdv,
+      () => this.secretariat.changerStatut(rdv.id, 'CONFIRME'),
+      'Impossible de confirmer ce rendez-vous, réessayez.',
+    );
+  }
+
+  /** Termine un rendez-vous arrivé (SE4, RG-04 : ARRIVE → TERMINE). */
+  terminer(rdv: RendezVous): void {
+    this.appelerAction(
+      rdv,
+      () => this.secretariat.changerStatut(rdv.id, 'TERMINE'),
+      'Impossible de terminer ce rendez-vous, réessayez.',
+    );
+  }
+
+  /**
+   * Annule un rendez-vous réservé ou confirmé après confirmation (SE4,
+   * RG-04) — la secrétaire n'est pas soumise au délai de 2 h de RG-02.
+   */
+  annuler(rdv: RendezVous): void {
+    const message = `${rdv.prenomPatient} ${rdv.nomPatient}, ${this.plageHoraire(rdv)} avec Dr ${rdv.prenomMedecin} ${rdv.nomMedecin} — motif : ${rdv.motif}. Le créneau redeviendra libre.`;
+    this.dialogue
+      .open(DialogueConfirmation, {
+        data: {
+          titre: 'Annuler ce rendez-vous ?',
+          message,
+          libelleAnnuler: 'Garder le rendez-vous',
+          libelleConfirmer: 'Oui, annuler',
+        },
+        width: '32rem',
+      })
+      .afterClosed()
+      .subscribe((confirme) => {
+        if (confirme) {
+          this.appelerAction(
+            rdv,
+            () => this.secretariat.changerStatut(rdv.id, 'ANNULE'),
+            "Impossible d'annuler ce rendez-vous, réessayez.",
+          );
+        }
+      });
+  }
+
+  private appelerAction(
     rdv: RendezVous,
-    action: 'arrivee' | 'absence',
+    appel: () => ReturnType<SecretariatService['marquerArrive']>,
     messageParDefaut: string,
   ): void {
     if (this.actionEnCours()) {
@@ -142,11 +196,7 @@ export class TableauJourPage implements OnInit {
     }
     this.actionEnCours.set(true);
     this.erreurAction.set(null);
-    const appel =
-      action === 'arrivee'
-        ? this.secretariat.marquerArrive(rdv.id)
-        : this.secretariat.marquerAbsent(rdv.id);
-    appel.subscribe({
+    appel().subscribe({
       next: () => {
         this.actionEnCours.set(false);
         this.charger();
@@ -160,6 +210,11 @@ export class TableauJourPage implements OnInit {
 
   /** RG-04 : seuls RESERVE et CONFIRME passent à ARRIVE ou à ABSENT. */
   estMarquable(statut: StatutRendezVous): boolean {
+    return statut === 'RESERVE' || statut === 'CONFIRME';
+  }
+
+  /** RG-04 : RESERVE et CONFIRME peuvent être annulés par le secrétariat. */
+  estAnnulable(statut: StatutRendezVous): boolean {
     return statut === 'RESERVE' || statut === 'CONFIRME';
   }
 

@@ -1,5 +1,6 @@
 package com.medirdv.controller;
 
+import com.medirdv.dto.ChangerStatutRequest;
 import com.medirdv.dto.RendezVousResponse;
 import com.medirdv.dto.TableauJourResponse;
 import com.medirdv.exception.EchecAuthentification;
@@ -9,16 +10,18 @@ import com.medirdv.service.TableauJourService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Actions du secrétariat sur les rendez-vous (SE1, SE2 et SE3, sprint S5).
+ * Actions du secrétariat sur les rendez-vous (SE1 à SE4, sprint S5).
  * La route est réservée au rôle SECRETAIRE ({@code /api/secretariat/**},
  * RG-12) : le secrétariat voit et fait évoluer les rendez-vous de tous les
  * médecins, mais rien d'autre.
@@ -26,8 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/secretariat/rendez-vous")
 @Tag(name = "Secrétariat",
-		description = "Tableau du jour, arrivées et absences — réservé au rôle "
-				+ "SECRETAIRE (SE1, SE2, SE3, RG-04, RG-07, RG-12, RG-16)")
+		description = "Tableau du jour, arrivées, absences et changements de statut — "
+				+ "réservé au rôle SECRETAIRE (SE1 à SE4, RG-02, RG-04, RG-07, RG-12, RG-16)")
 public class SecretariatRendezVousController {
 
 	private final TableauJourService tableauService;
@@ -94,5 +97,25 @@ public class SecretariatRendezVousController {
 			throw new EchecAuthentification("Authentification requise");
 		}
 		return statutService.marquerAbsent(connecte.id(), id);
+	}
+
+	@PostMapping("/{id}/statut")
+	@Operation(summary = "Changer le statut d'un rendez-vous",
+			description = "Confirme, clôture ou annule un rendez-vous (SE4) : CONFIRME depuis "
+					+ "RESERVE, TERMINE depuis ARRIVE, ANNULE depuis RESERVE ou CONFIRME "
+					+ "(RG-04) — y compris à moins de 2 h du début, la secrétaire n'étant pas "
+					+ "soumise à RG-02 — et historise le changement avec le secrétaire comme "
+					+ "auteur (RG-16). ARRIVE et ABSENT passent par leur action dédiée "
+					+ "(RG-07). Refusé en 400 pour une transition interdite ou un statut "
+					+ "invalide, en 404 si le rendez-vous n'existe pas.")
+	public RendezVousResponse changerStatut(
+			@Parameter(description = "Identifiant du rendez-vous à faire évoluer")
+			@PathVariable Long id,
+			@Valid @RequestBody ChangerStatutRequest demande,
+			@AuthenticationPrincipal UtilisateurConnecte connecte) {
+		if (connecte == null) {
+			throw new EchecAuthentification("Authentification requise");
+		}
+		return statutService.changerStatut(connecte.id(), id, demande.statut());
 	}
 }

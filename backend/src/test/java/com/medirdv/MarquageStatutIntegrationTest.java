@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -34,12 +35,12 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Marquage des statuts par le secrétariat (SE2 et SE3) sur un vrai
+ * Marquage des statuts par le secrétariat (SE2, SE3 et SE4) sur un vrai
  * PostgreSQL (Testcontainers) : RESERVE ou CONFIRME → ARRIVE le jour même,
- * → ABSENT le jour même après l'heure de début (RG-04, RG-07), historisation
- * avec le secrétaire comme auteur (RG-16), refus des autres jours, des
- * heures de début non atteintes et des autres statuts, et route réservée au
- * secrétariat (RG-12).
+ * → ABSENT le jour même après l'heure de début (RG-04, RG-07), puis
+ * confirmation, clôture et annulation y compris à moins de 2 h (RG-04,
+ * RG-02), historisation avec le secrétaire comme auteur (RG-16), refus des
+ * transitions hors cycle de vie, et route réservée au secrétariat (RG-12).
  */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
@@ -136,6 +137,22 @@ class MarquageStatutIntegrationTest {
 	private ResponseEntity<String> marquerAbsent(String jeton, long rdvId) {
 		return rest.exchange("/api/secretariat/rendez-vous/" + rdvId + "/absence",
 				HttpMethod.POST, new HttpEntity<>(enteteAutorisee(jeton)), String.class);
+	}
+
+	private ResponseEntity<String> changerStatut(String jeton, long rdvId, String statut) {
+		var entetes = enteteAutorisee(jeton);
+		entetes.setContentType(MediaType.APPLICATION_JSON);
+		return rest.exchange("/api/secretariat/rendez-vous/" + rdvId + "/statut",
+				HttpMethod.POST, new HttpEntity<>("{\"statut\": \"" + statut + "\"}", entetes),
+				String.class);
+	}
+
+	/** Rendez-vous commençant dans 30 min : le délai de 2 h de RG-02 est dépassé. */
+	private long insererRendezVousBientot(long medecinId, long patientId, String statut,
+			String motif) {
+		var debut = LocalDateTime.now(FUSEAU_CLINIQUE).plusMinutes(30);
+		return insererRendezVous(medecinId, patientId, debut.toLocalDate(),
+				debut.toLocalTime().withSecond(0).withNano(0), statut, motif);
 	}
 
 	private static HttpHeaders enteteJson() {
@@ -356,6 +373,109 @@ class MarquageStatutIntegrationTest {
 				.isEqualTo(HttpStatus.FORBIDDEN);
 
 		// Aucun changement : le rendez-vous reste RESERVE sans historique.
+		assertThat(statutEnBase(rdv)).isEqualTo("RESERVE");
+		assertThat(lignesHistorique(rdv)).isZero();
+	}
+
+	@Test
+	void uneSecretaireConfirmeUnRendezVousReserveEtLeChangementEstHistorise() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long secretaire = creerSecretaire();
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				"RESERVE", cleUnique("MarquageMotifConfirme"));
+
+		var reponse = changerStatut(jeton(secretaire), rdv, "CONFIRME");
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(statutEnBase(rdv)).isEqualTo("CONFIRME");
+
+		// RG-16 : RESERVE → CONFIRME, auteur = le secrétaire.
+		var ligne = jdbc.queryForMap("""
+				SELECT ancien_statut, nouveau_statut, auteur_id
+				FROM historique_statut WHERE rendez_vous_id = ? ORDER BY id DESC LIMIT 1""",
+				rdv);
+		assertThat(ligne.get("ancien_statut")).isEqualTo("RESERVE");
+		assertThat(ligne.get("nouveau_statut")).isEqualTo("CONFIRME");
+		assertThat(((Number) ligne.get("auteur_id")).longValue()).isEqualTo(secretaire);
+	}
+
+	@Test
+	void uneSecretaireTermineUnRendezVousArrive() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				"ARRIVE", cleUnique("MarquageMotifTermine"));
+
+		var reponse = changerStatut(jeton(creerSecretaire()), rdv, "TERMINE");
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(statutEnBase(rdv)).isEqualTo("TERMINE");
+	}
+
+	@Test
+	void uneAnnulationParLaSecretaireEstAccepteeMemeAMoinsDeDeuxHeures() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		// RG-02 : le délai de 2 h ne vise que le patient — début dans 30 min.
+		long rdv = insererRendezVousBientot(medecin, patient, "CONFIRME",
+				cleUnique("MarquageMotifAnnulationProche"));
+
+		var reponse = changerStatut(jeton(creerSecretaire()), rdv, "ANNULE");
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(statutEnBase(rdv)).isEqualTo("ANNULE");
+		assertThat(lignesHistorique(rdv)).isEqualTo(1);
+	}
+
+	@Test
+	void uneTransitionHorsCycleDeVieEstRefuseeEn400() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				"RESERVE", cleUnique("MarquageMotifHorsCycle"));
+
+		var reponse = changerStatut(jeton(creerSecretaire()), rdv, "TERMINE");
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(reponse.getBody()).contains("RG-04");
+		assertThat(reponse.getBody()).contains("les statuts autorisés sont : CONFIRME, ARRIVE, "
+				+ "ANNULE, ABSENT");
+		assertThat(statutEnBase(rdv)).isEqualTo("RESERVE");
+		assertThat(lignesHistorique(rdv)).isZero();
+	}
+
+	@Test
+	void unStatutInconnuEstRefuseEn400() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				"RESERVE", cleUnique("MarquageMotifStatutInconnu"));
+
+		var reponse = changerStatut(jeton(creerSecretaire()), rdv, "EN_COURS");
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(reponse.getBody()).contains("Statut invalide");
+		assertThat(statutEnBase(rdv)).isEqualTo("RESERVE");
+	}
+
+	@Test
+	void lesAutresRolesNePeuventPasChangerUnStatut() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				"RESERVE", cleUnique("MarquageMotifRefusStatut"));
+
+		assertThat(changerStatut(jeton(medecin), rdv, "ANNULE").getStatusCode())
+				.isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(changerStatut(jeton(patient), rdv, "ANNULE").getStatusCode())
+				.isEqualTo(HttpStatus.FORBIDDEN);
+
+		var sansJeton = rest.exchange(
+				"/api/secretariat/rendez-vous/" + rdv + "/statut", HttpMethod.POST,
+				new HttpEntity<>("{\"statut\": \"ANNULE\"}", enteteJson()), String.class);
+		assertThat(sansJeton.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
 		assertThat(statutEnBase(rdv)).isEqualTo("RESERVE");
 		assertThat(lignesHistorique(rdv)).isZero();
 	}

@@ -64,4 +64,16 @@ export class SecretariatService {
   marquerAbsent(id: number): Observable<RendezVous> {
     return this.http.post<RendezVous>(`/api/secretariat/rendez-vous/${id}/absence`, null);
   }
+
+  /**
+   * Change le statut d'un rendez-vous (SE4, sprint S5) : CONFIRME depuis
+   * RESERVE, TERMINE depuis ARRIVE ou ANNULE depuis RESERVE/CONFIRME (RG-04).
+   * La secrétaire n'est pas soumise au délai de 2 h pour annuler (RG-02) et
+   * le changement est historisé avec elle comme auteur (RG-16). Refusé en 400
+   * pour une transition interdite ou un statut invalide, en 404 si le
+   * rendez-vous n'existe pas.
+   */
+  changerStatut(id: number, statut: 'CONFIRME' | 'TERMINE' | 'ANNULE'): Observable<RendezVous> {
+    return this.http.post<RendezVous>(`/api/secretariat/rendez-vous/${id}/statut`, { statut });
+  }
 }

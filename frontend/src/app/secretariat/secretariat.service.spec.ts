@@ -87,6 +87,19 @@ describe('SecretariatService', () => {
     expect(resultat?.statut).toBe('ABSENT');
   });
 
+  it('change le statut : POST /api/secretariat/rendez-vous/{id}/statut (SE4)', () => {
+    let resultat: RendezVous | undefined;
+    service.changerStatut(7, 'CONFIRME').subscribe((rdv) => (resultat = rdv));
+
+    const requete = httpTesting.expectOne('/api/secretariat/rendez-vous/7/statut');
+    expect(requete.request.method).toBe('POST');
+    expect(requete.request.body).toEqual({ statut: 'CONFIRME' });
+    requete.flush({ ...RDV, statut: 'CONFIRME' });
+
+    expect(resultat?.id).toBe(7);
+    expect(resultat?.statut).toBe('CONFIRME');
+  });
+
   it('marque un patient comme arrivé : POST /api/secretariat/rendez-vous/{id}/arrivee (SE2)', () => {
     let resultat: RendezVous | undefined;
     service.marquerArrive(7).subscribe((rdv) => (resultat = rdv));

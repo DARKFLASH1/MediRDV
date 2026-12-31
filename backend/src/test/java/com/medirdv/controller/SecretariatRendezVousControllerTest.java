@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,10 +31,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Endpoints du secrétariat (SE1, SE2 et SE3) : réservés au rôle SECRETAIRE
- * (RG-12), filtres optionnels transmis tels quels, refus en 403 pour les
- * autres rôles, 401 sans jeton et 400 pour un paramètre ou une transition
- * invalide (RG-04, RG-07).
+ * Endpoints du secrétariat (SE1 à SE4) : réservés au rôle SECRETAIRE (RG-12),
+ * filtres optionnels transmis tels quels, refus en 403 pour les autres rôles,
+ * 401 sans jeton et 400 pour un paramètre ou une transition invalide
+ * (RG-04, RG-07).
  */
 @WebMvcTest(controllers = SecretariatRendezVousController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class})
@@ -218,6 +219,69 @@ class SecretariatRendezVousControllerTest {
 	}
 
 	@Test
+	void uneSecretaireChangeLeStatutDUnRendezVous() throws Exception {
+		given(statutService.changerStatut(5L, 99L, "CONFIRME"))
+				.willReturn(new RendezVousResponse(99L, 10L, "Benali", "Karim",
+						"Cardiologie", 8L, "Martin", "Claire", "0600000000",
+						"2027-01-06T08:00:00Z", "2027-01-06T08:30:00Z", "CONFIRME",
+						"Contrôle"));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/statut")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"statut\": \"CONFIRME\"}")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(99))
+				.andExpect(jsonPath("$.statut").value("CONFIRME"));
+	}
+
+	@Test
+	void uneTransitionInterditeRenvoie400AvecLesStatutsAutorises() throws Exception {
+		given(statutService.changerStatut(5L, 99L, "TERMINE"))
+				.willThrow(new ExceptionMetier("RG-04",
+						"Transition interdite : RESERVE → TERMINE. Depuis RESERVE, les statuts "
+								+ "autorisés sont : CONFIRME, ARRIVE, ABSENT, ANNULE"));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/statut")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"statut\": \"TERMINE\"}")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("RG-04"))
+				.andExpect(jsonPath("$.message").value(
+						"Transition interdite : RESERVE → TERMINE. Depuis RESERVE, les statuts "
+								+ "autorisés sont : CONFIRME, ARRIVE, ABSENT, ANNULE"));
+	}
+
+	@Test
+	void unStatutInconnuRenvoie400() throws Exception {
+		given(statutService.changerStatut(5L, 99L, "EN_COURS"))
+				.willThrow(new ExceptionMetier(null,
+						"Statut invalide : utilisez CONFIRME, TERMINE ou ANNULE"));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/statut")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"statut\": \"EN_COURS\"}")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").doesNotExist())
+				.andExpect(jsonPath("$.message")
+						.value("Statut invalide : utilisez CONFIRME, TERMINE ou ANNULE"));
+	}
+
+	@Test
+	void unStatutAbsentDuCorpsRenvoie400() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/statut")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.champs[0].champ").value("statut"));
+
+		verifyNoInteractions(statutService);
+	}
+
+	@Test
 	void unMedecinNePeutPasMarquerUnPatientArrive() throws Exception {
 		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
 						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN)))
@@ -238,6 +302,27 @@ class SecretariatRendezVousControllerTest {
 	@Test
 	void sansJetonLArriveeEstRefuseeEn401() throws Exception {
 		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee"))
+				.andExpect(status().isUnauthorized());
+
+		verifyNoInteractions(statutService);
+	}
+
+	@Test
+	void unMedecinNePeutPasChangerUnStatut() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/statut")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"statut\": \"ANNULE\"}")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN)))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(statutService);
+	}
+
+	@Test
+	void sansJetonLeChangementDeStatutEstRefuseEn401() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/statut")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"statut\": \"ANNULE\"}"))
 				.andExpect(status().isUnauthorized());
 
 		verifyNoInteractions(statutService);
