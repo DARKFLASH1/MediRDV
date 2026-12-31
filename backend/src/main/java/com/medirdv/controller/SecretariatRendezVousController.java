@@ -4,7 +4,7 @@ import com.medirdv.dto.RendezVousResponse;
 import com.medirdv.dto.TableauJourResponse;
 import com.medirdv.exception.EchecAuthentification;
 import com.medirdv.security.UtilisateurConnecte;
-import com.medirdv.service.MarquageArriveeService;
+import com.medirdv.service.MarquageStatutService;
 import com.medirdv.service.TableauJourService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,26 +18,26 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Actions du secrétariat sur les rendez-vous (SE1 et SE2, sprint S5). La
- * route est réservée au rôle SECRETAIRE ({@code /api/secretariat/**}, RG-12) :
- * le secrétariat voit et fait évoluer les rendez-vous de tous les médecins,
- * mais rien d'autre.
+ * Actions du secrétariat sur les rendez-vous (SE1, SE2 et SE3, sprint S5).
+ * La route est réservée au rôle SECRETAIRE ({@code /api/secretariat/**},
+ * RG-12) : le secrétariat voit et fait évoluer les rendez-vous de tous les
+ * médecins, mais rien d'autre.
  */
 @RestController
 @RequestMapping("/api/secretariat/rendez-vous")
 @Tag(name = "Secrétariat",
-		description = "Tableau du jour et marquage des arrivées — réservé au rôle "
-				+ "SECRETAIRE (SE1, SE2, RG-04, RG-07, RG-12, RG-16)")
+		description = "Tableau du jour, arrivées et absences — réservé au rôle "
+				+ "SECRETAIRE (SE1, SE2, SE3, RG-04, RG-07, RG-12, RG-16)")
 public class SecretariatRendezVousController {
 
 	private final TableauJourService tableauService;
 
-	private final MarquageArriveeService arriveeService;
+	private final MarquageStatutService statutService;
 
 	public SecretariatRendezVousController(TableauJourService tableauService,
-			MarquageArriveeService arriveeService) {
+			MarquageStatutService statutService) {
 		this.tableauService = tableauService;
-		this.arriveeService = arriveeService;
+		this.statutService = statutService;
 	}
 
 	@GetMapping
@@ -75,6 +75,24 @@ public class SecretariatRendezVousController {
 		if (connecte == null) {
 			throw new EchecAuthentification("Authentification requise");
 		}
-		return arriveeService.marquerArrive(connecte.id(), id);
+		return statutService.marquerArrive(connecte.id(), id);
+	}
+
+	@PostMapping("/{id}/absence")
+	@Operation(summary = "Marquer un patient comme absent",
+			description = "Passe un rendez-vous RESERVE ou CONFIRME à ABSENT (SE3, RG-04), "
+					+ "uniquement le jour du rendez-vous et après son heure de début dans le "
+					+ "fuseau de la clinique (RG-07), et historise le changement avec le "
+					+ "secrétaire comme auteur (RG-16). Refusé en 400 pour un autre statut, "
+					+ "un autre jour ou une heure de début pas encore atteinte, en 404 si le "
+					+ "rendez-vous n'existe pas.")
+	public RendezVousResponse marquerAbsent(
+			@Parameter(description = "Identifiant du rendez-vous à marquer absent")
+			@PathVariable Long id,
+			@AuthenticationPrincipal UtilisateurConnecte connecte) {
+		if (connecte == null) {
+			throw new EchecAuthentification("Authentification requise");
+		}
+		return statutService.marquerAbsent(connecte.id(), id);
 	}
 }

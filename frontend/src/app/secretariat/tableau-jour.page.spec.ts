@@ -190,11 +190,31 @@ describe('TableauJourPage', () => {
     expect(element.textContent).toContain('Lundi 4 janvier 2027');
   });
 
-  function boutonArrive(fixture: ReturnType<typeof TestBed.createComponent<TableauJourPage>>) {
+  function bouton(
+    fixture: ReturnType<typeof TestBed.createComponent<TableauJourPage>>,
+    libelle: string,
+  ) {
     const element = fixture.nativeElement as HTMLElement;
     return Array.from(element.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Arrivé'),
+      b.textContent?.includes(libelle),
     ) as HTMLButtonElement;
+  }
+
+  function boutonArrive(fixture: ReturnType<typeof TestBed.createComponent<TableauJourPage>>) {
+    return bouton(fixture, 'Arrivé');
+  }
+
+  function boutonAbsent(fixture: ReturnType<typeof TestBed.createComponent<TableauJourPage>>) {
+    return bouton(fixture, 'Absent');
+  }
+
+  /** Rendez-vous dont l'heure de début est dépassée ({@code ecart} ms avant maintenant). */
+  function rdvPasse(ecart: number): RendezVous {
+    return {
+      ...RDV_RESERVE,
+      debut: new Date(Date.now() - ecart).toISOString(),
+      fin: new Date(Date.now() - ecart + 30 * 60 * 1000).toISOString(),
+    };
   }
 
   it('propose « Arrivé » seulement sur un rendez-vous Réservé ou Confirmé (SE2, RG-04)', () => {
@@ -242,6 +262,84 @@ describe('TableauJourPage', () => {
 
     expect(element.querySelectorAll('.badge.statut-arrive').length).toBe(1);
     expect(element.textContent).not.toContain('Impossible');
+  });
+
+  it('propose « Absent » avec « Arrivé » et l’active une fois l’heure de début passée (SE3, RG-07)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [rdvPasse(60 * 60 * 1000)],
+    });
+
+    expect(boutonArrive(fixture)).toBeTruthy();
+    expect(boutonAbsent(fixture)).toBeTruthy();
+    expect(boutonAbsent(fixture).disabled).toBe(false);
+  });
+
+  it('désactive « Absent » tant que l’heure de début n’est pas atteinte (SE3, RG-07)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [rdvPasse(-60 * 60 * 1000)],
+    });
+
+    expect(boutonAbsent(fixture)).toBeTruthy();
+    expect(boutonAbsent(fixture).disabled).toBe(true);
+    expect(boutonAbsent(fixture).title).toContain("après l'heure de début");
+  });
+
+  it('marque un patient comme absent puis recharge le tableau (SE3, RG-16)', () => {
+    const passe = rdvPasse(60 * 60 * 1000);
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [passe],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    boutonAbsent(fixture).click();
+    fixture.detectChanges();
+
+    httpTesting.expectOne('/api/secretariat/rendez-vous/3/absence').flush({
+      ...passe,
+      statut: 'ABSENT',
+    });
+    httpTesting.expectOne('/api/secretariat/rendez-vous').flush({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...passe, statut: 'ABSENT' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.badge.statut-absent').length).toBe(1);
+    expect(element.textContent).not.toContain('Impossible');
+  });
+
+  it('affiche le refus du serveur pour une absence (RG-07)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [rdvPasse(60 * 60 * 1000)],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    boutonAbsent(fixture).click();
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne('/api/secretariat/rendez-vous/3/absence')
+      .flush(
+        { message: "L'absence ne peut être marquée qu'après l'heure de début du rendez-vous" },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain(
+      "L'absence ne peut être marquée qu'après l'heure de début du rendez-vous",
+    );
+    // Aucun rechargement en cas de refus : la ligne reste Réservé.
+    httpTesting.expectNone((r) => r.url === '/api/secretariat/rendez-vous');
+    expect(element.querySelectorAll('.badge.statut-reserve').length).toBe(1);
   });
 
   it('affiche le refus du serveur sans modifier la ligne (RG-04 / RG-07)', () => {

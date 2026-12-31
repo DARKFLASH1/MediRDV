@@ -52,4 +52,16 @@ export class SecretariatService {
   marquerArrive(id: number): Observable<RendezVous> {
     return this.http.post<RendezVous>(`/api/secretariat/rendez-vous/${id}/arrivee`, null);
   }
+
+  /**
+   * Marque un patient comme absent (SE3, sprint S5) : le serveur passe le
+   * rendez-vous RESERVE ou CONFIRME à ABSENT (RG-04), uniquement le jour du
+   * rendez-vous et après son heure de début (RG-07), et historise le
+   * changement avec le secrétaire comme auteur (RG-16). Refusé en 400 pour un
+   * autre statut, un autre jour ou une heure de début pas encore atteinte, en
+   * 404 si le rendez-vous n'existe pas.
+   */
+  marquerAbsent(id: number): Observable<RendezVous> {
+    return this.http.post<RendezVous>(`/api/secretariat/rendez-vous/${id}/absence`, null);
+  }
 }

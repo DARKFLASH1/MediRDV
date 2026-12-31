@@ -11,10 +11,11 @@ import { libelleStatut, StatutRendezVous } from '../rendezvous/statut-rendez-vou
 import { SecretariatService, TableauJour } from './secretariat.service';
 
 /**
- * Tableau du jour du secrétariat (SE1, sprint S5) : les rendez-vous de tous
- * les médecins, triés par heure, avec un filtre par médecin et par statut.
- * Les instants UTC du serveur sont affichés dans le fuseau de la clinique
- * (RG-13) et le serveur reste seul juge des rôles (RG-12).
+ * Tableau du jour du secrétariat (SE1 à SE3, sprint S5) : les rendez-vous de
+ * tous les médecins, triés par heure, avec un filtre par médecin et par
+ * statut, et les actions d'arrivée et d'absence. Les instants UTC du serveur
+ * sont affichés dans le fuseau de la clinique (RG-13) et le serveur reste
+ * seul juge des rôles (RG-12).
  */
 @Component({
   selector: 'app-tableau-jour',
@@ -30,7 +31,7 @@ export class TableauJourPage implements OnInit {
   readonly erreur = signal<string | null>(null);
   readonly chargement = signal(false);
   readonly listeMedecins = signal<MedecinResume[]>([]);
-  /** Refus serveur du dernier marquage d'arrivée (SE2). */
+  /** Refus serveur du dernier marquage d'arrivée ou d'absence (SE2, SE3). */
   readonly erreurAction = signal<string | null>(null);
   readonly actionEnCours = signal(false);
 
@@ -110,38 +111,76 @@ export class TableauJourPage implements OnInit {
   }
 
   /**
-   * Marque un patient comme arrivé (SE2, RG-04, RG-07, RG-16) : le tableau
-   * est rechargé pour afficher le nouveau statut ; un refus du serveur
-   * (autre statut, autre jour) s'affiche sans modifier la ligne.
+   * Marque un patient comme arrivé (SE2, RG-04, RG-07, RG-16) ou absent
+   * (SE3, RG-04, RG-07 : jour du rendez-vous et heure de début dépassée) :
+   * le tableau est rechargé pour afficher le nouveau statut ; un refus du
+   * serveur s'affiche sans modifier la ligne.
    */
   marquerArrive(rdv: RendezVous): void {
+    this.appelerMarquage(
+      rdv,
+      'arrivee',
+      'Impossible de marquer ce patient comme arrivé, réessayez.',
+    );
+  }
+
+  marquerAbsent(rdv: RendezVous): void {
+    this.appelerMarquage(
+      rdv,
+      'absence',
+      'Impossible de marquer ce patient comme absent, réessayez.',
+    );
+  }
+
+  private appelerMarquage(
+    rdv: RendezVous,
+    action: 'arrivee' | 'absence',
+    messageParDefaut: string,
+  ): void {
     if (this.actionEnCours()) {
       return;
     }
     this.actionEnCours.set(true);
     this.erreurAction.set(null);
-    this.secretariat.marquerArrive(rdv.id).subscribe({
+    const appel =
+      action === 'arrivee'
+        ? this.secretariat.marquerArrive(rdv.id)
+        : this.secretariat.marquerAbsent(rdv.id);
+    appel.subscribe({
       next: () => {
         this.actionEnCours.set(false);
         this.charger();
       },
       error: (reponse) => {
         this.actionEnCours.set(false);
-        this.erreurAction.set(
-          reponse?.error?.message ?? 'Impossible de marquer ce patient comme arrivé, réessayez.',
-        );
+        this.erreurAction.set(reponse?.error?.message ?? messageParDefaut);
       },
     });
   }
 
-  /** RG-04 : seuls RESERVE et CONFIRME passent à ARRIVE. */
-  estArrivable(statut: StatutRendezVous): boolean {
+  /** RG-04 : seuls RESERVE et CONFIRME passent à ARRIVE ou à ABSENT. */
+  estMarquable(statut: StatutRendezVous): boolean {
     return statut === 'RESERVE' || statut === 'CONFIRME';
   }
 
   /** RG-07 : l'arrivée ne se marque que le jour du rendez-vous. */
   estLeJourAffiche(): boolean {
     return this.tableau()?.date === dateAujourdhui(this.fuseau());
+  }
+
+  /**
+   * RG-07 : raison pour laquelle le bouton « Absent » est désactivé — autre
+   * jour que celui affiché, ou heure de début pas encore atteinte — ou null
+   * si l'absence peut être marquée.
+   */
+  motifAbsentDesactive(rdv: RendezVous): string | null {
+    if (!this.estLeJourAffiche()) {
+      return 'Absence possible le jour du rendez-vous seulement (RG-07)';
+    }
+    if (Date.now() <= Date.parse(rdv.debut)) {
+      return "Absence possible après l'heure de début du rendez-vous (RG-07)";
+    }
+    return null;
   }
 
   /** Date effectivement affichée : celle de la réponse, sinon aujourd'hui. */

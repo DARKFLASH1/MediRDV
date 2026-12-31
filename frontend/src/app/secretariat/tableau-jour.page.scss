@@ -107,7 +107,11 @@
 
   .action {
     white-space: nowrap;
-    width: 7rem;
+    width: 12rem;
+
+    button + button {
+      margin-inline-start: 0.5rem;
+    }
   }
 
   // Repère visuel discret par statut, sans remplacer le badge.

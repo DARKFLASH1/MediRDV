@@ -34,12 +34,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Marquage d'un patient comme arrivé (SE2) : RESERVE ou CONFIRME → ARRIVE
- * uniquement (RG-04), jour du rendez-vous dans le fuseau de la clinique
- * (RG-07) et historisation avec le secrétaire comme auteur (RG-16).
+ * Marquage des statuts par le secrétariat (SE2 et SE3) : RESERVE ou CONFIRME
+ * → ARRIVE ou ABSENT uniquement (RG-04), jour du rendez-vous dans le fuseau
+ * de la clinique et, pour l'absence, heure de début dépassée (RG-07), le
+ * secrétaire étant l'auteur de l'historique (RG-16).
  */
 @ExtendWith(MockitoExtension.class)
-class MarquageArriveeServiceTest {
+class MarquageStatutServiceTest {
 
 	/** Mercredi 6 janvier 2027, 08:00 à Paris (07:00Z). */
 	private static final Clock HORLOGE = Clock.fixed(Instant.parse("2027-01-06T07:00:00Z"),
@@ -57,11 +58,11 @@ class MarquageArriveeServiceTest {
 	@Mock
 	private UtilisateurRepository utilisateurs;
 
-	private MarquageArriveeService service;
+	private MarquageStatutService service;
 
 	@BeforeEach
 	void initialiser() {
-		service = new MarquageArriveeService(rendezVous, historique, utilisateurs,
+		service = new MarquageStatutService(rendezVous, historique, utilisateurs,
 				new CliniqueProperties("Europe/Paris"), HORLOGE);
 	}
 
@@ -167,6 +168,116 @@ class MarquageArriveeServiceTest {
 						.isEqualTo("RG-07"));
 
 		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		verify(rendezVous, never()).save(any());
+		verify(historique, never()).save(any());
+	}
+
+	@Test
+	void unRendezVousReserveDuJourPasseAAbsentApresLheureDebutEtEstHistorise() {
+		// 06:00Z = 07:00 à Paris : l'heure de début (07:00Z) est dépassée.
+		var rdv = rdv(StatutRendezVous.RESERVE, Instant.parse("2027-01-06T06:00:00Z"));
+		var auteur = secretaire();
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+		given(utilisateurs.findById(SECRETAIRE_ID)).willReturn(Optional.of(auteur));
+
+		var reponse = service.marquerAbsent(SECRETAIRE_ID, RDV_ID);
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.ABSENT);
+		assertThat(reponse.id()).isEqualTo(RDV_ID);
+		assertThat(reponse.statut()).isEqualTo("ABSENT");
+		verify(rendezVous).save(rdv);
+
+		// RG-16 : une seule ligne RESERVE → ABSENT, auteur = le secrétaire.
+		var captur = ArgumentCaptor.forClass(HistoriqueStatut.class);
+		verify(historique).save(captur.capture());
+		var ligne = captur.getValue();
+		assertThat(ligne.getRendezVous()).isSameAs(rdv);
+		assertThat(ligne.getAncienStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		assertThat(ligne.getNouveauStatut()).isEqualTo(StatutRendezVous.ABSENT);
+		assertThat(ligne.getAuteur()).isSameAs(auteur);
+	}
+
+	@Test
+	void unRendezVousConfirmeDuJourPasseEgalementAAbsent() {
+		// RG-04 : la confirmation est facultative, les deux états donnent ABSENT.
+		var rdv = rdv(StatutRendezVous.CONFIRME, Instant.parse("2027-01-06T06:00:00Z"));
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+		given(utilisateurs.findById(SECRETAIRE_ID)).willReturn(Optional.of(secretaire()));
+
+		var reponse = service.marquerAbsent(SECRETAIRE_ID, RDV_ID);
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.ABSENT);
+		assertThat(reponse.statut()).isEqualTo("ABSENT");
+	}
+
+	@Test
+	void refuseUneAbsenceAvantLheureDebut() {
+		// RG-07 : horloge à 07:00Z, rendez-vous de 08:00Z → pas encore l'heure.
+		var rdv = rdv(StatutRendezVous.RESERVE);
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.marquerAbsent(SECRETAIRE_ID, RDV_ID))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining("heure de début")
+				.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle())
+						.isEqualTo("RG-07"));
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		verify(rendezVous, never()).save(any());
+		verify(historique, never()).save(any());
+	}
+
+	@Test
+	void refuseUneAbsenceExactementAheureDebut() {
+		// RG-07 : « après l'heure de début » est strict — à l'heure pile, refus.
+		var rdv = rdv(StatutRendezVous.RESERVE, Instant.parse("2027-01-06T07:00:00Z"));
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.marquerAbsent(SECRETAIRE_ID, RDV_ID))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining("heure de début")
+				.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle())
+						.isEqualTo("RG-07"));
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		verify(historique, never()).save(any());
+	}
+
+	@Test
+	void refuseUneAbsenceDUnAutreJour() {
+		// RG-07 : le lendemain de l'horloge, même heure dépassée.
+		var rdv = rdv(StatutRendezVous.RESERVE, Instant.parse("2027-01-07T06:00:00Z"));
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+
+		assertThatThrownBy(() -> service.marquerAbsent(SECRETAIRE_ID, RDV_ID))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining("jour du rendez-vous")
+				.hasMessageContaining("2027-01-07")
+				.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle())
+						.isEqualTo("RG-07"));
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		verify(rendezVous, never()).save(any());
+		verify(historique, never()).save(any());
+	}
+
+	@Test
+	void refuseLesStatutsInterditsPourUneAbsence() {
+		// RG-04 : ARRIVE, TERMINE, ANNULE et ABSENT déjà posé ne passent pas à ABSENT.
+		for (StatutRendezVous statut : new StatutRendezVous[] { StatutRendezVous.ARRIVE,
+				StatutRendezVous.TERMINE, StatutRendezVous.ANNULE, StatutRendezVous.ABSENT }) {
+			var rdv = rdv(statut, Instant.parse("2027-01-06T06:00:00Z"));
+			given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+
+			assertThatThrownBy(() -> service.marquerAbsent(SECRETAIRE_ID, RDV_ID))
+					.isInstanceOf(ExceptionMetier.class)
+					.hasMessageContaining("marqué absent")
+					.hasMessageContaining(statut.name())
+					.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle())
+							.isEqualTo("RG-04"));
+
+			assertThat(rdv.getStatut()).isEqualTo(statut);
+		}
 		verify(rendezVous, never()).save(any());
 		verify(historique, never()).save(any());
 	}
