@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.medirdv.dto.RendezVousResponse;
 import com.medirdv.dto.TableauJourResponse;
+import com.medirdv.entity.RendezVous;
 import com.medirdv.entity.RoleUtilisateur;
 import com.medirdv.entity.Utilisateur;
 import com.medirdv.exception.ExceptionMetier;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -171,6 +173,22 @@ class SecretariatRendezVousControllerTest {
 				.andExpect(jsonPath("$.message").value(
 						"Seul un rendez-vous Réservé ou Confirmé peut être marqué arrivé "
 								+ "(statut actuel : ARRIVE)"));
+	}
+
+	@Test
+	void unConflitDeVerrouOptimisteRenvoie409() throws Exception {
+		// Deux secrétaires marquent le même rendez-vous en même temps (RG-16) :
+		// le verrou @Version tranche, la réponse doit être un 409 lisible.
+		given(arriveeService.marquerArrive(5L, 99L))
+				.willThrow(new ObjectOptimisticLockingFailureException(RendezVous.class, 99L));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.message").value(
+						"Ce rendez-vous vient d'être modifié par un autre utilisateur : "
+								+ "réaffichez et réessayez"))
+				.andExpect(jsonPath("$.code").doesNotExist());
 	}
 
 	@Test

@@ -9,7 +9,12 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -231,6 +236,56 @@ class ArriveePatientIntegrationTest {
 		var reponse = marquerArrive(jeton, 999999L);
 
 		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void deuxMarquagesSimultanesSurLeMemeRendezVousUneSeuleReussit() throws Exception {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		String jeton = jeton(creerSecretaire());
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				"RESERVE", cleUnique("ArriveeMotifSimultane"));
+
+		// Les deux requêtes partent réellement en même temps : le verrou @Version
+		// (RG-16) tranche, un seul marquage est écrit.
+		int participants = 2;
+		var depart = new CountDownLatch(1);
+		var executor = Executors.newFixedThreadPool(participants);
+		try {
+			List<Callable<ResponseEntity<String>>> taches = new ArrayList<>();
+			for (int i = 0; i < participants; i++) {
+				taches.add(() -> {
+					depart.await(5, TimeUnit.SECONDS);
+					return marquerArrive(jeton, rdv);
+				});
+			}
+			var futurs = taches.stream().map(executor::submit).toList();
+			depart.countDown();
+			List<ResponseEntity<String>> reponses = new ArrayList<>();
+			for (var futur : futurs) {
+				reponses.add(futur.get(10, TimeUnit.SECONDS));
+			}
+
+			long succes = reponses.stream()
+					.filter(r -> r.getStatusCode() == HttpStatus.OK).count();
+			assertThat(succes).as("un seul marquage doit réussir").isEqualTo(1);
+			// L'autre est refusée : RG-04 si elle voit ARRIVE, 409 si elle a
+			// perdu le verrou avant de voir le nouveau statut.
+			assertThat(reponses).allSatisfy(r -> assertThat(r.getStatusCode())
+					.isIn(HttpStatus.OK, HttpStatus.BAD_REQUEST, HttpStatus.CONFLICT));
+
+			// Une seule ligne d'historique RESERVE → ARRIVE.
+			assertThat(statutEnBase(rdv)).isEqualTo("ARRIVE");
+			assertThat(lignesHistorique(rdv)).isEqualTo(1);
+			var ligne = jdbc.queryForMap(
+					"SELECT ancien_statut, nouveau_statut FROM historique_statut "
+							+ "WHERE rendez_vous_id = ?",
+					rdv);
+			assertThat(ligne.get("ancien_statut")).isEqualTo("RESERVE");
+			assertThat(ligne.get("nouveau_statut")).isEqualTo("ARRIVE");
+		} finally {
+			executor.shutdownNow();
+		}
 	}
 
 	@Test

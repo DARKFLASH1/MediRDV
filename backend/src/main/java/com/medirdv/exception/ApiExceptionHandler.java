@@ -5,6 +5,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -50,6 +51,20 @@ public class ApiExceptionHandler {
 	public ResponseEntity<ErreurDto> conflitRendezVous(ConflitRendezVous e) {
 		return ResponseEntity.status(HttpStatus.CONFLICT)
 				.body(ErreurDto.avecRegle(e.getMessage(), e.getCodeRegle()));
+	}
+
+	/**
+	 * Verrouillage optimiste perdu ({@code @Version} sur {@code RendezVous}) :
+	 * deux actions simultanées sur le même rendez-vous (changement de statut,
+	 * RG-16) — la base a tranché, rien n'a été écrit. 409 Conflict pour que le
+	 * client réaffiche et réessaie, au lieu d'une 500.
+	 */
+	@ExceptionHandler(OptimisticLockingFailureException.class)
+	public ResponseEntity<ErreurDto> verrouOptimistePerdu(OptimisticLockingFailureException e) {
+		logger.warn("Verrouillage optimiste perdu : {}", e.getMessage());
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(ErreurDto.simple("Ce rendez-vous vient d'être modifié par un autre "
+						+ "utilisateur : réaffichez et réessayez"));
 	}
 
 	/** Mauvais identifiants détectés par Spring Security → même message vague. */
