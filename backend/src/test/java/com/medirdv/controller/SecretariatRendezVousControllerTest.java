@@ -3,6 +3,7 @@ package com.medirdv.controller;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,6 +15,7 @@ import com.medirdv.exception.ExceptionMetier;
 import com.medirdv.security.JwtAuthenticationFilter;
 import com.medirdv.security.JwtService;
 import com.medirdv.security.SecurityConfig;
+import com.medirdv.service.MarquageArriveeService;
 import com.medirdv.service.TableauJourService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -26,8 +28,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Endpoint du tableau du jour (SE1) : réservé au rôle SECRETAIRE (RG-12),
- * filtres optionnels transmis tels quels et paramètres invalides en 400.
+ * Endpoints du secrétariat (SE1 et SE2) : réservés au rôle SECRETAIRE (RG-12),
+ * filtres optionnels transmis tels quels, refus en 403 pour les autres rôles,
+ * 401 sans jeton et 400 pour un paramètre ou une transition invalide.
  */
 @WebMvcTest(controllers = SecretariatRendezVousController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class})
@@ -42,6 +45,9 @@ class SecretariatRendezVousControllerTest {
 
 	@MockitoBean
 	private TableauJourService tableauService;
+
+	@MockitoBean
+	private MarquageArriveeService arriveeService;
 
 	private String jeton(RoleUtilisateur role) {
 		var compte = new Utilisateur("compte@example.fr", "$2a$hash", "Nom", "Prenom",
@@ -132,5 +138,64 @@ class SecretariatRendezVousControllerTest {
 				.andExpect(status().isUnauthorized());
 
 		verifyNoInteractions(tableauService);
+	}
+
+	private static RendezVousResponse rendezVousArrive() {
+		return new RendezVousResponse(99L, 10L, "Benali", "Karim", "Cardiologie", 8L,
+				"Martin", "Claire", "0600000000", "2027-01-06T08:00:00Z",
+				"2027-01-06T08:30:00Z", "ARRIVE", "Contrôle");
+	}
+
+	@Test
+	void uneSecretaireMarqueUnPatientCommeArrive() throws Exception {
+		given(arriveeService.marquerArrive(5L, 99L)).willReturn(rendezVousArrive());
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(99))
+				.andExpect(jsonPath("$.statut").value("ARRIVE"))
+				.andExpect(jsonPath("$.telephonePatient").value("0600000000"));
+	}
+
+	@Test
+	void uneTransitionInterditeRenvoie400AvecLaRegle() throws Exception {
+		given(arriveeService.marquerArrive(5L, 99L)).willThrow(new ExceptionMetier("RG-04",
+				"Seul un rendez-vous Réservé ou Confirmé peut être marqué arrivé "
+						+ "(statut actuel : ARRIVE)"));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("RG-04"))
+				.andExpect(jsonPath("$.message").value(
+						"Seul un rendez-vous Réservé ou Confirmé peut être marqué arrivé "
+								+ "(statut actuel : ARRIVE)"));
+	}
+
+	@Test
+	void unMedecinNePeutPasMarquerUnPatientArrive() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN)))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(arriveeService);
+	}
+
+	@Test
+	void unPatientNePeutPasMarquerUnPatientArrive() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
+				.andExpect(status().isForbidden());
+
+		verifyNoInteractions(arriveeService);
+	}
+
+	@Test
+	void sansJetonLArriveeEstRefuseeEn401() throws Exception {
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee"))
+				.andExpect(status().isUnauthorized());
+
+		verifyNoInteractions(arriveeService);
 	}
 }

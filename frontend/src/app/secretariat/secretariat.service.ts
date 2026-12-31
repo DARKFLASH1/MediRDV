@@ -41,4 +41,15 @@ export class SecretariatService {
     }
     return this.http.get<TableauJour>('/api/secretariat/rendez-vous', { params });
   }
+
+  /**
+   * Marque un patient comme arrivé (SE2, sprint S5) : le serveur passe le
+   * rendez-vous RESERVE ou CONFIRME à ARRIVE (RG-04), uniquement le jour du
+   * rendez-vous (RG-07), et historise le changement avec le secrétaire comme
+   * auteur (RG-16). Refusé en 400 pour un autre statut ou un autre jour, en
+   * 404 si le rendez-vous n'existe pas.
+   */
+  marquerArrive(id: number): Observable<RendezVous> {
+    return this.http.post<RendezVous>(`/api/secretariat/rendez-vous/${id}/arrivee`, null);
+  }
 }

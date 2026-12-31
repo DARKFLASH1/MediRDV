@@ -145,7 +145,7 @@ class ClotureConsultationIntegrationTest {
 	void unMedecinClotureSonRendezVousArriveEtLeChangeEstHistorise() {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
-		long rdv = insererRendezVous(medecin, patient, "ARRIVE", cleUnique("MotifCloture"));
+		long rdv = insererRendezVous(medecin, patient, "ARRIVE", cleUnique("ClotureMotifCloture"));
 
 		var reponse = terminer(jeton(medecin), rdv);
 
@@ -168,7 +168,7 @@ class ClotureConsultationIntegrationTest {
 	void unRendezVousQuiNestPasArriveResteInchangeEtEstRefuse() {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
-		long rdv = insererRendezVous(medecin, patient, "CONFIRME", cleUnique("MotifConfirme"));
+		long rdv = insererRendezVous(medecin, patient, "CONFIRME", cleUnique("ClotureMotifConfirme"));
 
 		var reponse = terminer(jeton(medecin), rdv);
 
@@ -187,7 +187,7 @@ class ClotureConsultationIntegrationTest {
 		long medecin1 = creerMedecin();
 		long medecin2 = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
-		long rdv = insererRendezVous(medecin2, patient, "ARRIVE", cleUnique("MotifAutreMedecin"));
+		long rdv = insererRendezVous(medecin2, patient, "ARRIVE", cleUnique("ClotureMotifAutreMedecin"));
 
 		var reponse = terminer(jeton(medecin1), rdv);
 
@@ -199,7 +199,7 @@ class ClotureConsultationIntegrationTest {
 	void unPatientNePeutPasCloturerUneConsultation() {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
-		long rdv = insererRendezVous(medecin, patient, "ARRIVE", cleUnique("MotifPatient"));
+		long rdv = insererRendezVous(medecin, patient, "ARRIVE", cleUnique("ClotureMotifPatient"));
 
 		var reponse = terminer(jeton(patient), rdv);
 

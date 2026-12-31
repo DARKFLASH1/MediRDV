@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MedecinResume, MedecinService } from '../medecin/medecin.service';
 import { BadgeStatut } from '../rendezvous/badge-statut';
+import { RendezVous } from '../rendezvous/rendez-vous.service';
 import { libelleStatut, StatutRendezVous } from '../rendezvous/statut-rendez-vous';
 import { SecretariatService, TableauJour } from './secretariat.service';
 
@@ -29,6 +30,9 @@ export class TableauJourPage implements OnInit {
   readonly erreur = signal<string | null>(null);
   readonly chargement = signal(false);
   readonly listeMedecins = signal<MedecinResume[]>([]);
+  /** Refus serveur du dernier marquage d'arrivée (SE2). */
+  readonly erreurAction = signal<string | null>(null);
+  readonly actionEnCours = signal(false);
 
   /** Filtres du tableau : vide = tous les médecins / tous les statuts. */
   readonly filtres = new FormGroup({
@@ -73,6 +77,7 @@ export class TableauJourPage implements OnInit {
   charger(): void {
     this.chargement.set(true);
     this.erreur.set(null);
+    this.erreurAction.set(null);
     const { medecinId, statut } = this.filtres.getRawValue();
     this.secretariat.charger(this.date(), medecinId || null, statut || null).subscribe({
       next: (tableau) => {
@@ -102,6 +107,41 @@ export class TableauJourPage implements OnInit {
   suivant(): void {
     this.date.set(decalerJours(this.dateAffichee(), 1));
     this.charger();
+  }
+
+  /**
+   * Marque un patient comme arrivé (SE2, RG-04, RG-07, RG-16) : le tableau
+   * est rechargé pour afficher le nouveau statut ; un refus du serveur
+   * (autre statut, autre jour) s'affiche sans modifier la ligne.
+   */
+  marquerArrive(rdv: RendezVous): void {
+    if (this.actionEnCours()) {
+      return;
+    }
+    this.actionEnCours.set(true);
+    this.erreurAction.set(null);
+    this.secretariat.marquerArrive(rdv.id).subscribe({
+      next: () => {
+        this.actionEnCours.set(false);
+        this.charger();
+      },
+      error: (reponse) => {
+        this.actionEnCours.set(false);
+        this.erreurAction.set(
+          reponse?.error?.message ?? 'Impossible de marquer ce patient comme arrivé, réessayez.',
+        );
+      },
+    });
+  }
+
+  /** RG-04 : seuls RESERVE et CONFIRME passent à ARRIVE. */
+  estArrivable(statut: StatutRendezVous): boolean {
+    return statut === 'RESERVE' || statut === 'CONFIRME';
+  }
+
+  /** RG-07 : l'arrivée ne se marque que le jour du rendez-vous. */
+  estLeJourAffiche(): boolean {
+    return this.tableau()?.date === dateAujourdhui(this.fuseau());
   }
 
   /** Date effectivement affichée : celle de la réponse, sinon aujourd'hui. */
