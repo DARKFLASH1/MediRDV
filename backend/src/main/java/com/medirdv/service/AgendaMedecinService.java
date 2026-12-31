@@ -13,7 +13,6 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Locale;
@@ -87,15 +86,7 @@ public class AgendaMedecinService {
 	}
 
 	private LocalDate lireDate(String date) {
-		if (date == null || date.isBlank()) {
-			return LocalDate.now(horloge.withZone(fuseauClinique));
-		}
-		try {
-			return LocalDate.parse(date.trim());
-		} catch (DateTimeParseException e) {
-			throw new ExceptionMetier(null,
-					"Date invalide : utilisez le format AAAA-MM-JJ");
-		}
+		return LectureDate.lire(date, fuseauClinique, horloge);
 	}
 
 	private static String lireVue(String vue) {
