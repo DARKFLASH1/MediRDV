@@ -46,11 +46,28 @@ describe('TableauJourPage', () => {
     motif: 'Vaccination',
   };
 
+  const RDV_RESERVE: RendezVous = {
+    ...RDV_CONFIRME,
+    id: 3,
+    statut: 'RESERVE',
+    motif: 'Douleur abdominale',
+  };
+
   const TABLEAU: TableauJour = {
     fuseau: 'Europe/Paris',
     date: '2027-01-04',
     rendezVous: [RDV_CONFIRME, RDV_ANNULE],
   };
+
+  /** Date du jour dans le fuseau de la clinique (RG-07). */
+  function dateAujourdhui(): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      timeZone: 'Europe/Paris',
+    }).format(new Date());
+  }
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -171,5 +188,86 @@ describe('TableauJourPage', () => {
     retour.flush(TABLEAU);
     fixture.detectChanges();
     expect(element.textContent).toContain('Lundi 4 janvier 2027');
+  });
+
+  function boutonArrive(fixture: ReturnType<typeof TestBed.createComponent<TableauJourPage>>) {
+    const element = fixture.nativeElement as HTMLElement;
+    return Array.from(element.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Arrivé'),
+    ) as HTMLButtonElement;
+  }
+
+  it('propose « Arrivé » seulement sur un rendez-vous Réservé ou Confirmé (SE2, RG-04)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [RDV_RESERVE, RDV_ANNULE],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(boutonArrive(fixture)).toBeTruthy();
+    expect(boutonArrive(fixture).disabled).toBe(false);
+    // La ligne annulée n'a aucun bouton d'action.
+    const lignes = element.querySelectorAll('tbody tr');
+    expect(lignes[1].textContent).not.toContain('Arrivé');
+  });
+
+  it('désactive le bouton quand la journée affichée n’est pas celle du rendez-vous (RG-07)', () => {
+    const fixture = ouvrir({ ...TABLEAU, date: '2020-01-06' });
+
+    expect(boutonArrive(fixture)).toBeTruthy();
+    expect(boutonArrive(fixture).disabled).toBe(true);
+  });
+
+  it('marque un patient comme arrivé puis recharge le tableau (SE2, RG-16)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE }],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    boutonArrive(fixture).click();
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne('/api/secretariat/rendez-vous/3/arrivee')
+      .flush({ ...RDV_RESERVE, statut: 'ARRIVE' });
+    httpTesting.expectOne('/api/secretariat/rendez-vous').flush({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE, statut: 'ARRIVE' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.badge.statut-arrive').length).toBe(1);
+    expect(element.textContent).not.toContain('Impossible');
+  });
+
+  it('affiche le refus du serveur sans modifier la ligne (RG-04 / RG-07)', () => {
+    const fixture = ouvrir({
+      ...TABLEAU,
+      date: dateAujourdhui(),
+      rendezVous: [{ ...RDV_RESERVE }],
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    boutonArrive(fixture).click();
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne('/api/secretariat/rendez-vous/3/arrivee')
+      .flush(
+        { message: "L'arrivée ne peut être marquée que le jour du rendez-vous" },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain(
+      "L'arrivée ne peut être marquée que le jour du rendez-vous",
+    );
+    // Aucun rechargement en cas de refus : la ligne reste Réservé.
+    httpTesting.expectNone((r) => r.url === '/api/secretariat/rendez-vous');
+    expect(element.querySelectorAll('.badge.statut-reserve').length).toBe(1);
   });
 });

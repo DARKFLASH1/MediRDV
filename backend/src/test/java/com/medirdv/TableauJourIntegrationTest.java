@@ -157,14 +157,14 @@ class TableauJourIntegrationTest {
 		long patientAutre = creerPatient("Durand", "Paul", "0605060708");
 
 		long rdv9h = insererRendezVous(medecin1, patient, jour, LocalTime.of(9, 0),
-				"RESERVE", cleUnique("Motif9h"));
+				"RESERVE", cleUnique("TableauMotif9h"));
 		long rdv9h30 = insererRendezVous(medecin2, patientAutre, jour, LocalTime.of(9, 30),
-				"ANNULE", cleUnique("Motif9h30"));
+				"ANNULE", cleUnique("TableauMotif9h30"));
 		long rdv10h = insererRendezVous(medecin1, patient, jour, LocalTime.of(10, 0),
-				"TERMINE", cleUnique("Motif10h"));
+				"TERMINE", cleUnique("TableauMotif10h"));
 		// Hors jour : ne doit pas apparaître.
 		insererRendezVous(medecin1, patient, jour.plusDays(1), LocalTime.of(9, 0),
-				"RESERVE", cleUnique("MotifDemain"));
+				"RESERVE", cleUnique("TableauMotifDemain"));
 
 		JsonNode reponse = tableau(jeton(creerSecretaire()), "?date=" + jour);
 		assertThat(reponse.get("fuseau").asString()).isEqualTo("Europe/Paris");
@@ -177,7 +177,7 @@ class TableauJourIntegrationTest {
 		assertThat(liste.get(1).get("statut").asString()).isEqualTo("ANNULE");
 		assertThat(liste.get(1).get("nomPatient").asString()).isEqualTo("Durand");
 		assertThat(liste.get(1).get("telephonePatient").asString()).isEqualTo("0605060708");
-		assertThat(reponse.toString()).doesNotContain("MotifDemain");
+		assertThat(reponse.toString()).doesNotContain("TableauMotifDemain");
 		// Les comptes ne figurent jamais dans la réponse (RG-12).
 		assertThat(reponse.toString()).doesNotContain("@");
 	}
@@ -200,11 +200,11 @@ class TableauJourIntegrationTest {
 		long patient = creerPatient("Martin", "Claire", "0601020304");
 
 		insererRendezVous(medecin1, patient, jour, LocalTime.of(11, 0), "CONFIRME",
-				cleUnique("MotifConfirme"));
+				cleUnique("TableauMotifConfirme"));
 		insererRendezVous(medecin1, patient, jour, LocalTime.of(14, 0), "RESERVE",
-				cleUnique("MotifReserve"));
+				cleUnique("TableauMotifReserve"));
 		insererRendezVous(medecin2, patient, jour, LocalTime.of(15, 0), "CONFIRME",
-				cleUnique("MotifAutreMedecin"));
+				cleUnique("TableauMotifAutreMedecin"));
 
 		String jeton = jeton(creerSecretaire());
 		String date = "?date=" + jour;

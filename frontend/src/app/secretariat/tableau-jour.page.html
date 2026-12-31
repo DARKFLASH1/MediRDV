@@ -35,6 +35,9 @@
     </mat-form-field>
   </div>
 
+  @if (erreurAction(); as texte) {
+    <p class="erreur" role="alert">{{ texte }}</p>
+  }
   @if (erreur(); as message) {
     <p class="erreur" role="alert">{{ message }}</p>
   } @else if (tableau(); as d) {
@@ -54,6 +57,7 @@
             <th scope="col">Médecin</th>
             <th scope="col">Motif</th>
             <th scope="col">Statut</th>
+            <th scope="col">Arrivée</th>
           </tr>
         </thead>
         <tbody>
@@ -69,6 +73,24 @@
               <td class="motif">{{ rdv.motif }}</td>
               <td>
                 <app-badge-statut [statut]="rdv.statut" />
+              </td>
+              <td class="action">
+                @if (estArrivable(rdv.statut)) {
+                  <button
+                    mat-stroked-button
+                    color="primary"
+                    type="button"
+                    [disabled]="actionEnCours() || !estLeJourAffiche()"
+                    [attr.title]="
+                      estLeJourAffiche()
+                        ? ''
+                        : 'Arrivée possible le jour du rendez-vous seulement (RG-07)'
+                    "
+                    (click)="marquerArrive(rdv)"
+                  >
+                    Arrivé
+                  </button>
+                }
               </td>
             </tr>
           }

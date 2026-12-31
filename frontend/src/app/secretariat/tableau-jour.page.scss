@@ -105,6 +105,11 @@
     max-width: 22rem;
   }
 
+  .action {
+    white-space: nowrap;
+    width: 7rem;
+  }
+
   // Repère visuel discret par statut, sans remplacer le badge.
   tr.statut-annule td.heure,
   tr.statut-absent td.heure {

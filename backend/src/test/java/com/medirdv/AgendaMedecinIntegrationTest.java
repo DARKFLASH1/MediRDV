@@ -153,15 +153,15 @@ class AgendaMedecinIntegrationTest {
 		long patientAutre = creerPatient("Durand", "Paul", "0605060708");
 
 		long rdv10h = insererRendezVous(medecin1, patient, mercredi, LocalTime.of(10, 0),
-				"RESERVE", cleUnique("Motif10h"));
+				"RESERVE", cleUnique("AgendaMotif10h"));
 		long rdv9h = insererRendezVous(medecin1, patientAutre, mercredi, LocalTime.of(9, 0),
-				"CONFIRME", cleUnique("Motif9h"));
+				"CONFIRME", cleUnique("AgendaMotif9h"));
 		insererRendezVous(medecin1, patient, mercredi, LocalTime.of(11, 0), "ANNULE",
-				cleUnique("MotifAnnule"));
+				cleUnique("AgendaMotifAnnule"));
 		insererRendezVous(medecin1, patient, mercredi.plusDays(1), LocalTime.of(9, 0),
-				"ARRIVE", cleUnique("MotifJeudi"));
+				"ARRIVE", cleUnique("AgendaMotifJeudi"));
 		long rdvAutreMedecin = insererRendezVous(medecin2, patient, mercredi,
-				LocalTime.of(9, 30), "RESERVE", cleUnique("MotifAutreMedecin"));
+				LocalTime.of(9, 30), "RESERVE", cleUnique("AgendaMotifAutreMedecin"));
 
 		String jeton = jeton(medecin1);
 
@@ -178,7 +178,7 @@ class AgendaMedecinIntegrationTest {
 		assertThat(listeJour.get(0).get("nomPatient").asString()).isEqualTo("Durand");
 		assertThat(listeJour.get(0).get("telephonePatient").asString()).isEqualTo("0605060708");
 		assertThat(listeJour.get(0).get("statut").asString()).isEqualTo("CONFIRME");
-		assertThat(listeJour.get(0).get("motif").asString()).startsWith("Motif9h");
+		assertThat(listeJour.get(0).get("motif").asString()).startsWith("AgendaMotif9h");
 		assertThat(listeJour.get(0).get("debut").asString()).isEqualTo(
 				ZonedDateTime.of(mercredi, LocalTime.of(9, 0), FUSEAU_CLINIQUE).toInstant()
 						.toString());
@@ -194,8 +194,8 @@ class AgendaMedecinIntegrationTest {
 		assertThat(listeSemaine.size()).isEqualTo(3);
 		assertThat(listeSemaine.get(2).get("statut").asString()).isEqualTo("ARRIVE");
 		assertThat(semaine.toString()).doesNotContain("\"id\":" + rdvAutreMedecin + ",");
-		assertThat(semaine.toString()).doesNotContain("MotifAnnule");
-		assertThat(semaine.toString()).doesNotContain("MotifAutreMedecin");
+		assertThat(semaine.toString()).doesNotContain("AgendaMotifAnnule");
+		assertThat(semaine.toString()).doesNotContain("AgendaMotifAutreMedecin");
 	}
 
 	@Test
