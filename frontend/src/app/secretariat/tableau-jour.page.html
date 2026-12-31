@@ -57,7 +57,7 @@
             <th scope="col">Médecin</th>
             <th scope="col">Motif</th>
             <th scope="col">Statut</th>
-            <th scope="col">Arrivée</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -75,7 +75,7 @@
                 <app-badge-statut [statut]="rdv.statut" />
               </td>
               <td class="action">
-                @if (estArrivable(rdv.statut)) {
+                @if (estMarquable(rdv.statut)) {
                   <button
                     mat-stroked-button
                     color="primary"
@@ -89,6 +89,16 @@
                     (click)="marquerArrive(rdv)"
                   >
                     Arrivé
+                  </button>
+                  <button
+                    mat-stroked-button
+                    color="warn"
+                    type="button"
+                    [disabled]="actionEnCours() || motifAbsentDesactive(rdv) !== null"
+                    [attr.title]="motifAbsentDesactive(rdv) ?? ''"
+                    (click)="marquerAbsent(rdv)"
+                  >
+                    Absent
                   </button>
                 }
               </td>

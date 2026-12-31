@@ -16,7 +16,7 @@ import com.medirdv.exception.ExceptionMetier;
 import com.medirdv.security.JwtAuthenticationFilter;
 import com.medirdv.security.JwtService;
 import com.medirdv.security.SecurityConfig;
-import com.medirdv.service.MarquageArriveeService;
+import com.medirdv.service.MarquageStatutService;
 import com.medirdv.service.TableauJourService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -30,9 +30,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Endpoints du secrétariat (SE1 et SE2) : réservés au rôle SECRETAIRE (RG-12),
- * filtres optionnels transmis tels quels, refus en 403 pour les autres rôles,
- * 401 sans jeton et 400 pour un paramètre ou une transition invalide.
+ * Endpoints du secrétariat (SE1, SE2 et SE3) : réservés au rôle SECRETAIRE
+ * (RG-12), filtres optionnels transmis tels quels, refus en 403 pour les
+ * autres rôles, 401 sans jeton et 400 pour un paramètre ou une transition
+ * invalide (RG-04, RG-07).
  */
 @WebMvcTest(controllers = SecretariatRendezVousController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class})
@@ -49,7 +50,7 @@ class SecretariatRendezVousControllerTest {
 	private TableauJourService tableauService;
 
 	@MockitoBean
-	private MarquageArriveeService arriveeService;
+	private MarquageStatutService statutService;
 
 	private String jeton(RoleUtilisateur role) {
 		var compte = new Utilisateur("compte@example.fr", "$2a$hash", "Nom", "Prenom",
@@ -150,7 +151,7 @@ class SecretariatRendezVousControllerTest {
 
 	@Test
 	void uneSecretaireMarqueUnPatientCommeArrive() throws Exception {
-		given(arriveeService.marquerArrive(5L, 99L)).willReturn(rendezVousArrive());
+		given(statutService.marquerArrive(5L, 99L)).willReturn(rendezVousArrive());
 
 		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
 						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
@@ -162,7 +163,7 @@ class SecretariatRendezVousControllerTest {
 
 	@Test
 	void uneTransitionInterditeRenvoie400AvecLaRegle() throws Exception {
-		given(arriveeService.marquerArrive(5L, 99L)).willThrow(new ExceptionMetier("RG-04",
+		given(statutService.marquerArrive(5L, 99L)).willThrow(new ExceptionMetier("RG-04",
 				"Seul un rendez-vous Réservé ou Confirmé peut être marqué arrivé "
 						+ "(statut actuel : ARRIVE)"));
 
@@ -179,7 +180,7 @@ class SecretariatRendezVousControllerTest {
 	void unConflitDeVerrouOptimisteRenvoie409() throws Exception {
 		// Deux secrétaires marquent le même rendez-vous en même temps (RG-16) :
 		// le verrou @Version tranche, la réponse doit être un 409 lisible.
-		given(arriveeService.marquerArrive(5L, 99L))
+		given(statutService.marquerArrive(5L, 99L))
 				.willThrow(new ObjectOptimisticLockingFailureException(RendezVous.class, 99L));
 
 		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
@@ -192,12 +193,37 @@ class SecretariatRendezVousControllerTest {
 	}
 
 	@Test
+	void uneSecretaireMarqueUnPatientCommeAbsent() throws Exception {
+		given(statutService.marquerAbsent(5L, 99L)).willReturn(new RendezVousResponse(99L,
+				10L, "Benali", "Karim", "Cardiologie", 8L, "Martin", "Claire", "0600000000",
+				"2027-01-06T08:00:00Z", "2027-01-06T08:30:00Z", "ABSENT", "Contrôle"));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/absence")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(99))
+				.andExpect(jsonPath("$.statut").value("ABSENT"));
+	}
+
+	@Test
+	void uneAbsenceAvantLheureDebutRenvoie400AvecLaRegle() throws Exception {
+		given(statutService.marquerAbsent(5L, 99L)).willThrow(new ExceptionMetier("RG-07",
+				"L'absence ne peut être marquée qu'après l'heure de début du rendez-vous "
+						+ "(début : 2027-01-06T09:00+01:00)"));
+
+		mockMvc.perform(post("/api/secretariat/rendez-vous/99/absence")
+						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.SECRETAIRE)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("RG-07"));
+	}
+
+	@Test
 	void unMedecinNePeutPasMarquerUnPatientArrive() throws Exception {
 		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee")
 						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.MEDECIN)))
 				.andExpect(status().isForbidden());
 
-		verifyNoInteractions(arriveeService);
+		verifyNoInteractions(statutService);
 	}
 
 	@Test
@@ -206,7 +232,7 @@ class SecretariatRendezVousControllerTest {
 						.header("Authorization", "Bearer " + jeton(RoleUtilisateur.PATIENT)))
 				.andExpect(status().isForbidden());
 
-		verifyNoInteractions(arriveeService);
+		verifyNoInteractions(statutService);
 	}
 
 	@Test
@@ -214,6 +240,6 @@ class SecretariatRendezVousControllerTest {
 		mockMvc.perform(post("/api/secretariat/rendez-vous/99/arrivee"))
 				.andExpect(status().isUnauthorized());
 
-		verifyNoInteractions(arriveeService);
+		verifyNoInteractions(statutService);
 	}
 }

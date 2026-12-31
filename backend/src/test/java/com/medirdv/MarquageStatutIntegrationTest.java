@@ -34,17 +34,18 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Marquage d'un patient comme arrivé (SE2) sur un vrai PostgreSQL
- * (Testcontainers) : RESERVE ou CONFIRME → ARRIVE le jour même (RG-04,
- * RG-07), historisation avec le secrétaire comme auteur (RG-16), refus des
- * autres jours et des autres statuts, et route réservée au secrétariat
- * (RG-12).
+ * Marquage des statuts par le secrétariat (SE2 et SE3) sur un vrai
+ * PostgreSQL (Testcontainers) : RESERVE ou CONFIRME → ARRIVE le jour même,
+ * → ABSENT le jour même après l'heure de début (RG-04, RG-07), historisation
+ * avec le secrétaire comme auteur (RG-16), refus des autres jours, des
+ * heures de début non atteintes et des autres statuts, et route réservée au
+ * secrétariat (RG-12).
  */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class ArriveePatientIntegrationTest {
+class MarquageStatutIntegrationTest {
 
 	private static final ZoneId FUSEAU_CLINIQUE = ZoneId.of("Europe/Paris");
 	private static final AtomicInteger COMPTEUR = new AtomicInteger();
@@ -87,8 +88,8 @@ class ArriveePatientIntegrationTest {
 	}
 
 	private long creerMedecin() {
-		long id = insererCompte("arrivee-medecin", "MEDECIN", "Benali", "Karim");
-		String nomSpecialite = cleUnique("SpecialiteArrivee");
+		long id = insererCompte("marquage-medecin", "MEDECIN", "Benali", "Karim");
+		String nomSpecialite = cleUnique("SpecialiteMarquage");
 		jdbc.update("INSERT INTO specialite (nom) VALUES (?)", nomSpecialite);
 		long specialiteId = jdbc.queryForObject("SELECT id FROM specialite WHERE nom = ?",
 				Long.class, nomSpecialite);
@@ -99,11 +100,11 @@ class ArriveePatientIntegrationTest {
 	}
 
 	private long creerSecretaire() {
-		return insererCompte("arrivee-secretaire", "SECRETAIRE", "Roux", "Léa");
+		return insererCompte("marquage-secretaire", "SECRETAIRE", "Roux", "Léa");
 	}
 
 	private long creerPatient(String nom, String prenom) {
-		long id = insererCompte("arrivee-patient", "PATIENT", nom, prenom);
+		long id = insererCompte("marquage-patient", "PATIENT", nom, prenom);
 		jdbc.update("INSERT INTO patient (utilisateur_id, telephone) VALUES (?, ?)", id,
 				"0601020304");
 		return id;
@@ -111,7 +112,13 @@ class ArriveePatientIntegrationTest {
 
 	private long insererRendezVous(long medecinId, long patientId, LocalDate date,
 			String statut, String motif) {
-		Instant debut = ZonedDateTime.of(date, LocalTime.of(10, 0), FUSEAU_CLINIQUE).toInstant();
+		return insererRendezVous(medecinId, patientId, date, LocalTime.of(10, 0), statut,
+				motif);
+	}
+
+	private long insererRendezVous(long medecinId, long patientId, LocalDate date,
+			LocalTime heure, String statut, String motif) {
+		Instant debut = ZonedDateTime.of(date, heure, FUSEAU_CLINIQUE).toInstant();
 		jdbc.update("""
 				INSERT INTO rendez_vous (medecin_id, patient_id, debut, fin, statut, motif)
 				VALUES (?, ?, ?, ?, ?, ?)""",
@@ -123,6 +130,11 @@ class ArriveePatientIntegrationTest {
 
 	private ResponseEntity<String> marquerArrive(String jeton, long rdvId) {
 		return rest.exchange("/api/secretariat/rendez-vous/" + rdvId + "/arrivee",
+				HttpMethod.POST, new HttpEntity<>(enteteAutorisee(jeton)), String.class);
+	}
+
+	private ResponseEntity<String> marquerAbsent(String jeton, long rdvId) {
+		return rest.exchange("/api/secretariat/rendez-vous/" + rdvId + "/absence",
 				HttpMethod.POST, new HttpEntity<>(enteteAutorisee(jeton)), String.class);
 	}
 
@@ -164,7 +176,7 @@ class ArriveePatientIntegrationTest {
 		long secretaire = creerSecretaire();
 		// Aujourd'hui dans le fuseau de la clinique (RG-07).
 		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
-				"RESERVE", cleUnique("ArriveeMotifArrivee"));
+				"RESERVE", cleUnique("MarquageMotifArrivee"));
 
 		var reponse = marquerArrive(jeton(secretaire), rdv);
 
@@ -187,7 +199,7 @@ class ArriveePatientIntegrationTest {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
 		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
-				"CONFIRME", cleUnique("ArriveeMotifConfirme"));
+				"CONFIRME", cleUnique("MarquageMotifConfirme"));
 
 		var reponse = marquerArrive(jeton(creerSecretaire()), rdv);
 
@@ -200,7 +212,7 @@ class ArriveePatientIntegrationTest {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
 		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE).plusDays(1),
-				"RESERVE", cleUnique("ArriveeMotifDemain"));
+				"RESERVE", cleUnique("MarquageMotifDemain"));
 
 		var reponse = marquerArrive(jeton(creerSecretaire()), rdv);
 
@@ -218,7 +230,7 @@ class ArriveePatientIntegrationTest {
 
 		for (String statut : List.of("ARRIVE", "TERMINE", "ANNULE", "ABSENT")) {
 			long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
-					statut, cleUnique("ArriveeMotif" + statut));
+					statut, cleUnique("MarquageMotif" + statut));
 
 			var reponse = marquerArrive(jeton, rdv);
 
@@ -239,12 +251,104 @@ class ArriveePatientIntegrationTest {
 	}
 
 	@Test
+	void unSecretaireMarqueUnPatientAbsentApresLheureDebutEtLeChangementEstHistorise() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long secretaire = creerSecretaire();
+		// Aujourd'hui, heure de début déjà dépassée (RG-07).
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				LocalTime.of(0, 0), "RESERVE", cleUnique("MarquageMotifAbsence"));
+
+		var reponse = marquerAbsent(jeton(secretaire), rdv);
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(reponse.getBody()).contains("\"statut\":\"ABSENT\"");
+		assertThat(statutEnBase(rdv)).isEqualTo("ABSENT");
+
+		// RG-16 : la dernière ligne est RESERVE → ABSENT, écrite par le secrétaire.
+		var ligne = jdbc.queryForMap("""
+				SELECT ancien_statut, nouveau_statut, auteur_id
+				FROM historique_statut WHERE rendez_vous_id = ? ORDER BY id DESC LIMIT 1""",
+				rdv);
+		assertThat(ligne.get("ancien_statut")).isEqualTo("RESERVE");
+		assertThat(ligne.get("nouveau_statut")).isEqualTo("ABSENT");
+		assertThat(((Number) ligne.get("auteur_id")).longValue()).isEqualTo(secretaire);
+	}
+
+	@Test
+	void uneAbsenceAvantLheureDebutEstRefuseeEn400() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		// Le dernier instant de la journée : l'heure de début n'est pas atteinte.
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				LocalTime.MAX, "CONFIRME", cleUnique("MarquageMotifAvantHeure"));
+
+		var reponse = marquerAbsent(jeton(creerSecretaire()), rdv);
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(reponse.getBody()).contains("RG-07");
+		assertThat(statutEnBase(rdv)).isEqualTo("CONFIRME");
+		assertThat(lignesHistorique(rdv)).isZero();
+	}
+
+	@Test
+	void uneAbsenceDUnAutreJourEstRefuseeEn400() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE).plusDays(1),
+				LocalTime.of(0, 0), "RESERVE", cleUnique("MarquageMotifAbsenceDemain"));
+
+		var reponse = marquerAbsent(jeton(creerSecretaire()), rdv);
+
+		assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(reponse.getBody()).contains("RG-07");
+		assertThat(statutEnBase(rdv)).isEqualTo("RESERVE");
+		assertThat(lignesHistorique(rdv)).isZero();
+	}
+
+	@Test
+	void uneAbsenceSurUnAutreStatutEstRefuseeEn400() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		String jeton = jeton(creerSecretaire());
+
+		for (String statut : List.of("ARRIVE", "TERMINE", "ANNULE", "ABSENT")) {
+			long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+					statut, cleUnique("MarquageMotifStatut" + statut));
+
+			var reponse = marquerAbsent(jeton, rdv);
+
+			assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+			assertThat(reponse.getBody()).contains("RG-04");
+			assertThat(statutEnBase(rdv)).isEqualTo(statut);
+			assertThat(lignesHistorique(rdv)).isZero();
+		}
+	}
+
+	@Test
+	void lesAutresRolesNePeuventPasMarquerUneAbsence() {
+		long medecin = creerMedecin();
+		long patient = creerPatient("Martin", "Claire");
+		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
+				LocalTime.of(0, 0), "RESERVE", cleUnique("MarquageMotifRefusAbsence"));
+
+		assertThat(marquerAbsent(jeton(medecin), rdv).getStatusCode())
+				.isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(marquerAbsent(jeton(patient), rdv).getStatusCode())
+				.isEqualTo(HttpStatus.FORBIDDEN);
+
+		// Aucun changement : le rendez-vous reste RESERVE sans historique.
+		assertThat(statutEnBase(rdv)).isEqualTo("RESERVE");
+		assertThat(lignesHistorique(rdv)).isZero();
+	}
+
+	@Test
 	void deuxMarquagesSimultanesSurLeMemeRendezVousUneSeuleReussit() throws Exception {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
 		String jeton = jeton(creerSecretaire());
 		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
-				"RESERVE", cleUnique("ArriveeMotifSimultane"));
+				"RESERVE", cleUnique("MarquageMotifSimultane"));
 
 		// Les deux requêtes partent réellement en même temps : le verrou @Version
 		// (RG-16) tranche, un seul marquage est écrit.
@@ -293,7 +397,7 @@ class ArriveePatientIntegrationTest {
 		long medecin = creerMedecin();
 		long patient = creerPatient("Martin", "Claire");
 		long rdv = insererRendezVous(medecin, patient, LocalDate.now(FUSEAU_CLINIQUE),
-				"RESERVE", cleUnique("ArriveeMotifRefus"));
+				"RESERVE", cleUnique("MarquageMotifRefus"));
 
 		for (String jeton : List.of(jeton(medecin), jeton(patient))) {
 			var reponse = marquerArrive(jeton, rdv);
