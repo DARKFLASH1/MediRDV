@@ -101,6 +101,42 @@
                     Absent
                   </button>
                 }
+                @if (rdv.statut === 'RESERVE') {
+                  <button
+                    mat-stroked-button
+                    color="primary"
+                    type="button"
+                    [disabled]="actionEnCours()"
+                    title="Confirme un rendez-vous réservé (RG-04)"
+                    (click)="confirmer(rdv)"
+                  >
+                    Confirmer
+                  </button>
+                }
+                @if (rdv.statut === 'ARRIVE') {
+                  <button
+                    mat-stroked-button
+                    color="primary"
+                    type="button"
+                    [disabled]="actionEnCours()"
+                    title="Clôture un rendez-vous arrivé (RG-04)"
+                    (click)="terminer(rdv)"
+                  >
+                    Terminer
+                  </button>
+                }
+                @if (estAnnulable(rdv.statut)) {
+                  <button
+                    mat-stroked-button
+                    color="warn"
+                    type="button"
+                    [disabled]="actionEnCours()"
+                    title="Annulation possible même à moins de 2 h : la secrétaire n'est pas soumise à RG-02"
+                    (click)="annuler(rdv)"
+                  >
+                    Annuler
+                  </button>
+                }
               </td>
             </tr>
           }

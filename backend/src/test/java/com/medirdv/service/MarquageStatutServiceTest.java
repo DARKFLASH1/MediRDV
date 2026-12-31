@@ -24,6 +24,7 @@ import com.medirdv.repository.UtilisateurRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -279,6 +280,136 @@ class MarquageStatutServiceTest {
 			assertThat(rdv.getStatut()).isEqualTo(statut);
 		}
 		verify(rendezVous, never()).save(any());
+		verify(historique, never()).save(any());
+	}
+
+	@Test
+	void unRendezVousReservePasseAConfirmeEtEstHistorise() {
+		// SE4 : RESERVE → CONFIRME, seule transition de confirmation (RG-04).
+		var rdv = rdv(StatutRendezVous.RESERVE);
+		var auteur = secretaire();
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+		given(utilisateurs.findById(SECRETAIRE_ID)).willReturn(Optional.of(auteur));
+
+		var reponse = service.changerStatut(SECRETAIRE_ID, RDV_ID, "CONFIRME");
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.CONFIRME);
+		assertThat(reponse.statut()).isEqualTo("CONFIRME");
+		verify(rendezVous).save(rdv);
+
+		// RG-16 : une seule ligne RESERVE → CONFIRME, auteur = le secrétaire.
+		var captur = ArgumentCaptor.forClass(HistoriqueStatut.class);
+		verify(historique).save(captur.capture());
+		assertThat(captur.getValue().getAncienStatut())
+				.isEqualTo(StatutRendezVous.RESERVE);
+		assertThat(captur.getValue().getNouveauStatut())
+				.isEqualTo(StatutRendezVous.CONFIRME);
+		assertThat(captur.getValue().getAuteur()).isSameAs(auteur);
+	}
+
+	@Test
+	void unRendezVousArrivePasseATermine() {
+		// SE4 : ARRIVE → TERMINE, même transition que la clôture du médecin (M3).
+		var rdv = rdv(StatutRendezVous.ARRIVE);
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+		given(utilisateurs.findById(SECRETAIRE_ID)).willReturn(Optional.of(secretaire()));
+
+		var reponse = service.changerStatut(SECRETAIRE_ID, RDV_ID, "TERMINE");
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.TERMINE);
+		assertThat(reponse.statut()).isEqualTo("TERMINE");
+	}
+
+	@Test
+	void uneAnnulationParLaSecretaireEstAccepteeMemeAMoinsDeDeuxHeures() {
+		// RG-02 : le délai de 2 h ne vise que le patient — début dans 30 min.
+		var rdv = rdv(StatutRendezVous.CONFIRME,
+				Instant.parse("2027-01-06T07:30:00Z"));
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+		given(utilisateurs.findById(SECRETAIRE_ID)).willReturn(Optional.of(secretaire()));
+
+		var reponse = service.changerStatut(SECRETAIRE_ID, RDV_ID, "ANNULE");
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.ANNULE);
+		assertThat(reponse.statut()).isEqualTo("ANNULE");
+		verify(historique).save(any());
+	}
+
+	@Test
+	void refuseUneTransitionAbsenteDeRg04() {
+		// (statut actuel, statut demandé) hors cycle de vie de RG-04.
+		record HorsCycle(StatutRendezVous actuel, String demande) {
+		}
+		for (var cas : List.of(new HorsCycle(StatutRendezVous.RESERVE, "TERMINE"),
+				new HorsCycle(StatutRendezVous.CONFIRME, "CONFIRME"),
+				new HorsCycle(StatutRendezVous.ARRIVE, "ANNULE"),
+				new HorsCycle(StatutRendezVous.ANNULE, "ANNULE"))) {
+			var rdv = rdv(cas.actuel());
+			given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(rdv));
+
+			assertThatThrownBy(
+					() -> service.changerStatut(SECRETAIRE_ID, RDV_ID, cas.demande()))
+					.isInstanceOf(ExceptionMetier.class)
+					.hasMessageContaining("Transition interdite : " + cas.actuel() + " → "
+							+ cas.demande())
+					.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle())
+							.isEqualTo("RG-04"));
+
+			assertThat(rdv.getStatut()).isEqualTo(cas.actuel());
+		}
+		verify(rendezVous, never()).save(any());
+		verify(historique, never()).save(any());
+	}
+
+	@Test
+	void leMessageDeRefusIndiqueLesStatutsAutorises() {
+		// Critère SE4 : le refus cite les statuts autorisés depuis l'état actuel.
+		var reserve = rdv(StatutRendezVous.RESERVE);
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(reserve));
+
+		assertThatThrownBy(() -> service.changerStatut(SECRETAIRE_ID, RDV_ID, "TERMINE"))
+				.hasMessageContaining("Depuis RESERVE, les statuts autorisés sont : CONFIRME, "
+						+ "ARRIVE, ANNULE, ABSENT");
+
+		// Un état final n'autorise plus rien.
+		var termine = rdv(StatutRendezVous.TERMINE);
+		given(rendezVous.findById(RDV_ID)).willReturn(Optional.of(termine));
+
+		assertThatThrownBy(() -> service.changerStatut(SECRETAIRE_ID, RDV_ID, "ANNULE"))
+				.hasMessageContaining("aucun changement de statut n'est autorisé (état final)");
+	}
+
+	@Test
+	void refuseArriveEtAbsentQuiOntLeurPropreAction() {
+		// RG-07 : ces deux statuts ne passent pas par ce chemin, sinon le
+		// contrôle du jour et de l'heure serait contournable.
+		for (String demande : List.of("ARRIVE", "ABSENT")) {
+			// Le refus a lieu avant le chargement du rendez-vous : rien à stubber.
+			var rdv = rdv(StatutRendezVous.RESERVE);
+
+			assertThatThrownBy(() -> service.changerStatut(SECRETAIRE_ID, RDV_ID, demande))
+					.isInstanceOf(ExceptionMetier.class)
+					.hasMessageContaining("action dédiée")
+					.hasMessageContaining("RG-07")
+					.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle())
+							.isNull());
+
+			assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
+		}
+		verify(historique, never()).save(any());
+	}
+
+	@Test
+	void refuseUnStatutInconnu() {
+		// Refus avant le chargement du rendez-vous : rien à stubber.
+		var rdv = rdv(StatutRendezVous.RESERVE);
+
+		assertThatThrownBy(() -> service.changerStatut(SECRETAIRE_ID, RDV_ID, "EN_COURS"))
+				.isInstanceOf(ExceptionMetier.class)
+				.hasMessageContaining("Statut invalide : utilisez CONFIRME, TERMINE ou ANNULE")
+				.satisfies(e -> assertThat(((ExceptionMetier) e).getCodeRegle()).isNull());
+
+		assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.RESERVE);
 		verify(historique, never()).save(any());
 	}
 

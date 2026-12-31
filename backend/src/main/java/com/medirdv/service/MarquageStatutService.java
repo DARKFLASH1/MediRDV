@@ -15,19 +15,27 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Marquage des statuts d'un rendez-vous par le secrétariat (SE2 et SE3,
- * sprint S5) : arrivée puis absence.
+ * Marquage des statuts d'un rendez-vous par le secrétariat (SE2, SE3 et SE4,
+ * sprint S5) : arrivée, absence, puis confirmation, clôture et annulation.
  *
  * Règles couvertes :
- * - RG-04 : seul un rendez-vous RESERVE ou CONFIRME passe à ARRIVE ou à
- *   ABSENT ; les autres statuts sont refusés avec la référence de la règle ;
+ * - RG-04 : seules les transitions du cycle de vie passent — RESERVE ou
+ *   CONFIRME → ARRIVE ou ABSENT, RESERVE → CONFIRME, RESERVE ou CONFIRME →
+ *   ANNULE, ARRIVE → TERMINE ; tout le reste est refusé avec la liste des
+ *   statuts autorisés ;
  * - RG-07 : ARRIVE n'est posé que le jour du rendez-vous (fuseau de la
  *   clinique) ; ABSENT en plus seulement <strong>après</strong> l'heure de
- *   début de ce même jour ;
+ *   début de ce même jour — ces deux-là passent par leurs actions dédiées,
+ *   jamais par {@link #changerStatut} ;
+ * - RG-02 : la secrétaire n'est pas soumise au délai de 2 h pour annuler ;
  * - RG-16 : le changement est historisé, le secrétaire connecté étant
  *   l'auteur de la ligne ;
  * - RG-12 : le secrétariat agit sur les rendez-vous de <strong>tous</strong>
@@ -110,6 +118,88 @@ public class MarquageStatutService {
 		}
 
 		return marquer(rdv, ancienStatut, StatutRendezVous.ABSENT, secretaireId);
+	}
+
+	/**
+	 * Applique un nouveau statut choisi par le secrétariat (SE4) : CONFIRME,
+	 * TERMINE ou ANNULE.
+	 *
+	 * Règles couvertes, dans cet ordre :
+	 * - valeurs inconnues et statuts à action dédiée (ARRIVE, ABSENT) refusés
+	 *   avant RG-04 — ces deux-là passent par {@link #marquerArrive} et
+	 *   {@link #marquerAbsent}, seuls garants de RG-07 ;
+	 * - RG-04 : la transition doit figer le cycle de vie, sinon refus avec la
+	 *   liste des statuts autorisés depuis l'état actuel ;
+	 * - RG-02 : <strong>la secrétaire n'est pas soumise au délai de 2 h</strong> —
+	 *   l'annulation est acceptée même pour un rendez-vous imminent ;
+	 * - RG-16 : le changement est historisé, le secrétaire connecté étant
+	 *   l'auteur de la ligne.
+	 *
+	 * @param secretaireId  Identifiant du secrétaire connecté (vient du jeton) :
+	 *                      auteur de la ligne d'historique.
+	 * @param rendezVousId  Rendez-vous à faire évoluer.
+	 * @param statutDemande Nouveau statut sous forme de texte, ex. « CONFIRME ».
+	 */
+	@Transactional
+	public RendezVousResponse changerStatut(Long secretaireId, Long rendezVousId,
+			String statutDemande) {
+		StatutRendezVous cible = lireStatutDemande(statutDemande);
+		var rdv = chargerRendezVous(rendezVousId);
+		StatutRendezVous ancienStatut = rdv.getStatut();
+
+		// RG-04 : la transition doit être inscrite dans le cycle de vie.
+		var autorisees = transitionsAutorisees(ancienStatut);
+		if (!autorisees.contains(cible)) {
+			throw new ExceptionMetier("RG-04",
+					"Transition interdite : " + ancienStatut + " → " + cible
+							+ ". Depuis " + ancienStatut + ", "
+							+ (autorisees.isEmpty() ? "aucun changement de statut n'est autorisé "
+									+ "(état final)"
+									: "les statuts autorisés sont : " + join(autorisees)));
+		}
+
+		return marquer(rdv, ancienStatut, cible, secretaireId);
+	}
+
+	/**
+	 * Valide la valeur reçue : les statuts inconnus sont refusés, de même que
+	 * ARRIVE et ABSENT, qui ont leur propre action (RG-07).
+	 */
+	private StatutRendezVous lireStatutDemande(String statutDemande) {
+		if (statutDemande == null || statutDemande.isBlank()) {
+			throw new ExceptionMetier(null, "Le nouveau statut est obligatoire");
+		}
+		StatutRendezVous cible;
+		try {
+			cible = StatutRendezVous.valueOf(statutDemande.trim().toUpperCase(Locale.ROOT));
+		}
+		catch (IllegalArgumentException e) {
+			throw new ExceptionMetier(null,
+					"Statut invalide : utilisez CONFIRME, TERMINE ou ANNULE");
+		}
+		if (cible == StatutRendezVous.ARRIVE || cible == StatutRendezVous.ABSENT) {
+			throw new ExceptionMetier(null,
+					"Le statut " + cible + " se pose avec l'action dédiée du tableau du "
+							+ "jour (RG-07) : « Arrivé » pour l'arrivée, « Absent » pour l'absence");
+		}
+		return cible;
+	}
+
+	/** RG-04 : transitions autorisées depuis chaque état ; le reste est refusé. */
+	private static Set<StatutRendezVous> transitionsAutorisees(StatutRendezVous depuis) {
+		return switch (depuis) {
+			case RESERVE -> EnumSet.of(StatutRendezVous.CONFIRME, StatutRendezVous.ARRIVE,
+					StatutRendezVous.ABSENT, StatutRendezVous.ANNULE);
+			case CONFIRME -> EnumSet.of(StatutRendezVous.ARRIVE, StatutRendezVous.ABSENT,
+					StatutRendezVous.ANNULE);
+			case ARRIVE -> EnumSet.of(StatutRendezVous.TERMINE);
+			// RG-04 : TERMINE, ANNULE et ABSENT sont des états finaux.
+			case TERMINE, ANNULE, ABSENT -> EnumSet.noneOf(StatutRendezVous.class);
+		};
+	}
+
+	private static String join(Set<StatutRendezVous> statuts) {
+		return statuts.stream().map(Enum::name).collect(Collectors.joining(", "));
 	}
 
 	private RendezVous chargerRendezVous(Long rendezVousId) {
