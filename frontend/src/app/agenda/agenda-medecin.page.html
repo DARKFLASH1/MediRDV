@@ -85,6 +85,22 @@
         <p class="date">{{ dateHeure(rdv.debut) }}</p>
         <p class="plage">{{ plageHoraire(rdv) }}</p>
         <app-badge-statut [statut]="rdv.statut" />
+        @if (rdv.statut === 'ARRIVE') {
+          <div class="action-panneau">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="actionEnCours()"
+              (click)="terminer(rdv)"
+            >
+              Terminé
+            </button>
+          </div>
+        }
+        @if (erreurAction(); as messageAction) {
+          <p class="erreur" role="alert">{{ messageAction }}</p>
+        }
         <h3>Motif</h3>
         <p class="motif-complet">{{ rdv.motif }}</p>
       </aside>
